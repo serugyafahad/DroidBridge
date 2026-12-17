@@ -11,7 +11,7 @@ class UpdaterTests(unittest.TestCase):
         tag='v0.5.0'
         prefix=f'https://github.com/{REPO}/releases/download/{tag}/'
         data={'tag_name':tag,'assets':[{'name':n,'browser_download_url':prefix+n,'size':100} for n in ('DroidBridge.exe','DroidBridge.exe.sha256')]}
-        self.assertEqual(release_info(data)['tag'],tag)
+        self.assertEqual(release_info(data,'0.4.0')['tag'],tag)
         self.assertIsNone(release_info(data,'0.5.0'))
         data['assets'][0]['browser_download_url']='https://example.com/DroidBridge.exe'
-        with self.assertRaises(ValueError): release_info(data)
+        with self.assertRaises(ValueError): release_info(data,'0.4.0')

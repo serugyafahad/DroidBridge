@@ -1,5 +1,5 @@
 import unittest
-from updater import version_tuple, checksum, release_info, REPO
+from updater import version_tuple, checksum, release_info, REPO, restart_environment
 class UpdaterTests(unittest.TestCase):
     def test_versions(self):
         self.assertGreater(version_tuple('v0.10.0'),version_tuple('0.9.1'))
@@ -15,3 +15,10 @@ class UpdaterTests(unittest.TestCase):
         self.assertIsNone(release_info(data,'0.5.0'))
         data['assets'][0]['browser_download_url']='https://example.com/DroidBridge.exe'
         with self.assertRaises(ValueError): release_info(data,'0.4.0')
+
+    def test_restart_environment(self):
+        original={'_PYI_APPLICATION_HOME_DIR':'old-runtime','PATH':'system'}
+        env=restart_environment(original)
+        self.assertEqual(env['PYINSTALLER_RESET_ENVIRONMENT'],'1')
+        self.assertEqual(env['PATH'],'system')
+        self.assertNotIn('PYINSTALLER_RESET_ENVIRONMENT',original)

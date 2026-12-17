@@ -1,4 +1,4 @@
-# DroidBridge 0.5.0
+# DroidBridge 0.5.1
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows
@@ -41,3 +41,6 @@ Install 0.4.0 once from Releases (ZIP or standalone EXE). Future stable releases
 
 ## Visual refresh
 Segoe UI typography, compact buttons with hover/pressed/focus/disabled states, labeled vector navigation, cyan accent, supplied DroidBridge brand icon, and compact ADB actions. The supplied icon is stored in assets/DroidBridge.webp at 96 px and converted to a multi-size ICO during Windows builds.
+
+## Restart recovery (0.5.1)
+If a previous updater reports a missing Python DLL in a temporary _MEI directory, close the error and launch the EXE directly from Explorer. If needed, download the latest standalone EXE using the link above and replace only the closed executable. The updater now requests a fresh PyInstaller environment and waits for the old bootloader to exit. A frozen subprocess restart smoke test is included in CI. The full in-place replacement still requires physical testing.

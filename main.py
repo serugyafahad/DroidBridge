@@ -249,6 +249,10 @@ class Window(QWidget):
         e.accept()
 
 if __name__=='__main__':
+    if '--restart-smoke-test' in sys.argv:
+        import subprocess
+        p=subprocess.run([sys.executable,'--smoke-test'],env=updater.restart_environment(os.environ),timeout=120)
+        sys.exit(p.returncode)
     if '--smoke-test' in sys.argv:
         from PySide6.QtCore import QTimer
         app=QApplication([sys.argv[0]]); appearance.configure_app(app)

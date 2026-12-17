@@ -9,7 +9,7 @@ import sys
 import tempfile
 import urllib.request
 
-VERSION = '0.5.0'
+VERSION = '0.5.1'
 REPO = 'serugyafahad/DroidBridge'
 API = f'https://api.github.com/repos/{REPO}/releases/latest'
 LIMIT = 200 * 1024 * 1024
@@ -71,6 +71,7 @@ def download(info, folder):
 # All user-controlled paths are passed through environment variables, not interpolated into code.
 HELPER = r'''
 $ErrorActionPreference = 'Stop'
+$env:PYINSTALLER_RESET_ENVIRONMENT = '1'
 $target = $env:DB_TARGET
 $staged = $env:DB_STAGED
 $backup = $target + '.previous'
@@ -78,6 +79,11 @@ $log = $target + '.update.log'
 try {
     $p = Get-Process -Id ([int]$env:DB_PID) -ErrorAction SilentlyContinue
     if ($p -and -not $p.WaitForExit(120000)) { throw 'DroidBridge did not close' }
+    # The onefile bootloader parent can still hold the executable briefly after its child exits.
+    if ($env:DB_PARENT_PID) {
+        $parent = Get-Process -Id ([int]$env:DB_PARENT_PID) -ErrorAction SilentlyContinue
+        if ($parent -and -not $parent.WaitForExit(120000)) { throw 'DroidBridge bootloader did not close' }
+    }
     if ((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash.ToLower() -ne $env:DB_HASH) { throw 'Checksum mismatch' }
     $test = Start-Process -FilePath $staged -ArgumentList '--smoke-test' -PassThru
     if (-not $test.WaitForExit(120000)) { $test.Kill(); throw 'New version startup test timed out' }
@@ -93,6 +99,11 @@ try {
     exit 1
 }
 '''
+def restart_environment(environ):
+    env = dict(environ)
+    env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+    return env
+
 def schedule(staged, expected):
     if os.name != 'nt' or not getattr(sys,'frozen',False):
         raise RuntimeError('In-place updates require the compiled Windows executable')
@@ -101,7 +112,15 @@ def schedule(staged, expected):
     if staged.parent != target.parent or staged == target:
         raise ValueError('Update must be staged beside the executable')
     ps = pathlib.Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
-    env = dict(os.environ, DB_TARGET=str(target),DB_STAGED=str(staged),DB_PID=str(os.getpid()),DB_HASH=expected)
+    env = restart_environment(os.environ)
+    env.update(DB_TARGET=str(target),DB_STAGED=str(staged),DB_PID=str(os.getpid()),DB_PARENT_PID=str(os.getppid()),DB_HASH=expected)
     import base64
     encoded = base64.b64encode(HELPER.encode('utf-16le')).decode('ascii')
-    subprocess.Popen([str(ps),'-NoProfile','-NonInteractive','-EncodedCommand',encoded],env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    import ctypes
+    # External PowerShell must not inherit the frozen application's DLL search directory.
+    kernel = ctypes.windll.kernel32
+    kernel.SetDllDirectoryW(None)
+    try:
+        subprocess.Popen([str(ps),'-NoProfile','-NonInteractive','-EncodedCommand',encoded],env=env,cwd=str(target.parent),creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    finally:
+        if getattr(sys,'_MEIPASS',None): kernel.SetDllDirectoryW(str(sys._MEIPASS))

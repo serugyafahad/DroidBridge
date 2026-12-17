@@ -22,7 +22,7 @@ class Window(QWidget):
         self.root=QVBoxLayout(self); self.root.setContentsMargins(24,20,24,20); self.root.setSpacing(12)
         header=QHBoxLayout(); title=QLabel('DroidBridge'); title.setStyleSheet('font-size:30px;font-weight:700'); header.addWidget(title); header.addStretch()
         self.theme=QComboBox(); self.theme.addItems(['System','Light','Dark']); header.addWidget(self.theme); self.root.addLayout(header)
-        self.root.addWidget(QLabel('ANDROID PACKAGE MANAGER   /   0.2.1'))
+        self.root.addWidget(QLabel('ANDROID PACKAGE MANAGER   /   0.2.2'))
         row=QHBoxLayout(); self.device=QComboBox(); row.addWidget(self.device,1); self.button(row,'Refresh devices',self.scan); self.root.addLayout(row)
         self.details=QLabel('Connect an authorized device.'); self.details.setWordWrap(True); self.root.addWidget(self.details)
         self.tabs=QTabWidget(); self.root.addWidget(self.tabs,1)
@@ -196,4 +196,11 @@ class Window(QWidget):
         e.accept()
 
 if __name__=='__main__':
+    if '--smoke-test' in sys.argv:
+        from PySide6.QtCore import QTimer
+        app=QApplication([sys.argv[0]])
+        # Avoid device scans on CI; exercise actual widget initialization.
+        Window.scan=lambda self: None
+        w=Window(); w.show(); QTimer.singleShot(700,app.quit)
+        sys.exit(app.exec())
     app=QApplication(sys.argv); w=Window(); w.show(); sys.exit(app.exec())

@@ -97,8 +97,9 @@ private fun DroidBridge(activity: MainActivity) {
             }
         }
     }
-    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null && !busy) {
+    fun loadPackage(uri: Uri) {
+        if(!busy) {
+            page="Install"
             busyLocal=true; completed=false; message="Reading and validating package…"
             scope.launch {
                 try {
@@ -111,6 +112,7 @@ private fun DroidBridge(activity: MainActivity) {
             }
         }
     }
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null) loadPackage(uri) }
     var backupApp by remember { mutableStateOf<ApplicationInfo?>(null) }
     val backupPicker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val app=backupApp
@@ -148,7 +150,7 @@ private fun DroidBridge(activity: MainActivity) {
         } else {
             Scaffold(containerColor=MaterialTheme.colorScheme.background,
                 bottomBar={ NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
-                    listOf("Install" to "↓","Apps" to "▦","History" to "◷","Settings" to "⚙").forEach { (name,symbol) ->
+                    listOf("Install" to "↓","Packages" to "▤","Apps" to "▦","History" to "◷","Settings" to "⚙").forEach { (name,symbol) ->
                         NavigationBarItem(selected=page==name,onClick={page=name},icon={Text(symbol,fontSize=22.sp)},label={Text(name)})
                     }
                 } }
@@ -160,7 +162,7 @@ private fun DroidBridge(activity: MainActivity) {
                             Text("DroidBridge",fontSize=23.sp,fontWeight=FontWeight.Bold)
                             Text("Android package manager",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("0.1.0",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("0.2.0",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     when(page) {
@@ -211,6 +213,7 @@ private fun DroidBridge(activity: MainActivity) {
                                 }
                             }
                         }
+                        "Packages" -> PackageBrowser(activity,busy) { file -> loadPackage(Uri.fromFile(File(file.path))) }
                         "History" -> {
                             var filter by remember { mutableStateOf("All") }
                             var query by remember { mutableStateOf("") }
@@ -282,7 +285,7 @@ private fun DroidBridge(activity: MainActivity) {
                             item { Panel {
                                 Text("Updates",fontWeight=FontWeight.SemiBold)
                                 Text("Android preview builds are separate from Windows releases.")
-                                Action("Android downloads") { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/serugyafahad/DroidBridge/releases/tag/android-v0.1.0"))) }
+                                Action("Android downloads") { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/serugyafahad/DroidBridge/releases/tag/android-v0.2.0"))) }
                             } }
                             item { Panel {
                                 Text("Offline installation",fontWeight=FontWeight.SemiBold)

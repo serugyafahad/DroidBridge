@@ -17,9 +17,10 @@ class UpdaterTests(unittest.TestCase):
         with self.assertRaises(ValueError): release_info(data,'0.4.0')
 
     def test_restart_environment(self):
-        original={'_PYI_APPLICATION_HOME_DIR':'old-runtime','PATH':'system'}
+        original={'_PYI_APPLICATION_HOME_DIR':'old-runtime','PATH':'system','PSModulePath':'inherited'}
         env=restart_environment(original)
         self.assertEqual(env['PYINSTALLER_RESET_ENVIRONMENT'],'1')
         self.assertEqual(env['PATH'],'system')
         self.assertNotIn('_PYI_APPLICATION_HOME_DIR',env)
+        self.assertNotIn('PSModulePath',env)
         self.assertNotIn('PYINSTALLER_RESET_ENVIRONMENT',original)

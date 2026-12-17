@@ -1,4 +1,4 @@
-# DroidBridge 0.5.5
+# DroidBridge 0.5.6
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows
@@ -56,3 +56,6 @@ The standalone updater waits for the old bootloader and application, verifies an
 
 ## History refinement (0.5.5)
 The diagnostic details panel is hidden initially and when entering History or refreshing/filtering the records. Clicking or activating an operation reveals its details. Compact rows give more room to the history list.
+
+## Updater compatibility (0.5.6)
+Build 13 exposed a missing Get-FileHash cmdlet in the Windows PowerShell helper. The helper now uses .NET SHA-256 directly and discards inherited PowerShell module paths. The executable replacement integration test remains required before release.

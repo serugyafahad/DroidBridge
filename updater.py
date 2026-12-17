@@ -9,7 +9,7 @@ import sys
 import tempfile
 import urllib.request
 
-VERSION = '0.5.5'
+VERSION = '0.5.6'
 REPO = 'serugyafahad/DroidBridge'
 API = f'https://api.github.com/repos/{REPO}/releases/latest'
 LIMIT = 200 * 1024 * 1024
@@ -79,15 +79,23 @@ $marker = $staged + '.ready'
 $replaced = $false
 $launched = $null
 $ci = $env:DB_TEST -eq '1'
+function Get-Sha256([string]$path) {
+    $stream = [System.IO.File]::OpenRead($path)
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { return [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
 function Clean-Environment {
     Get-ChildItem Env: | Where-Object { $_.Name -match '^(_PYI_|_MEI)' -or $_.Name -in @('QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','PYTHONHOME','PYTHONPATH') } | ForEach-Object { Remove-Item -LiteralPath ('Env:'+$_.Name) }
     $env:PYINSTALLER_RESET_ENVIRONMENT = '1'
 }
 function Start-Fresh($exe,$arguments) {
     Clean-Environment
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $exe
-    $psi.WorkingDirectory = Split-Path -Parent $exe
+    $psi.WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
     $psi.UseShellExecute = $false
     $psi.Arguments = $arguments
     return [System.Diagnostics.Process]::Start($psi)
@@ -105,7 +113,7 @@ try {
             if ($old -and -not $old.WaitForExit(120000)) { throw 'Old application did not close' }
         }
     }
-    if ((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash.ToLower() -ne $env:DB_HASH) { throw 'Checksum mismatch' }
+    if ((Get-Sha256 $staged) -ne $env:DB_HASH) { throw 'Checksum mismatch' }
     $test = Start-Fresh $staged '--smoke-test'
     if (-not $test.WaitForExit(120000)) { Stop-Tree $test; throw 'Startup test timed out' }
     if ($test.ExitCode -ne 0) { throw 'Startup test failed' }
@@ -145,6 +153,9 @@ try {
 '''
 def restart_environment(environ):
     env = {k:v for k,v in environ.items() if not k.upper().startswith(('_PYI_', '_MEI')) and k.upper() not in ('QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','PYTHONHOME','PYTHONPATH')}
+    # Do not inherit PowerShell 7 module paths when launching Windows PowerShell 5.1.
+    for key in list(env):
+        if key.upper() == 'PSMODULEPATH': env.pop(key)
     env.pop('DB_READY_FILE',None)
     env.pop('DB_READY_TOKEN',None)
     env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'

@@ -53,6 +53,34 @@ jobs:
           if ($result -notmatch '^SUCCESS:') { throw 'Replacement integration failed' }
           if (-not (Test-Path ($target + '.previous'))) { throw 'Missing recovery executable' }
           if ((Get-FileHash $target).Hash -ne $expected) { throw 'Replacement checksum mismatch' }
+      - name: Verify previous release can update to new executable
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'DroidBridge cross version'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          $target = Join-Path $root 'DroidBridge.exe'
+          $stage = Join-Path $root '.DroidBridge-update-ci.exe'
+          gh release download v0.5.6 --repo $env:GITHUB_REPOSITORY --pattern 'DroidBridge.exe' --pattern 'DroidBridge.exe.sha256' --dir $root
+          if ($LASTEXITCODE -ne 0) { throw 'Previous release download failed' }
+          $oldHash = (Get-FileHash $target).Hash
+          $manifest = (Get-Content (Join-Path $root 'DroidBridge.exe.sha256') -Raw).Trim().Split(' ')[0]
+          if ($oldHash -ne $manifest) { throw 'Previous release checksum mismatch' }
+          Copy-Item dist/DroidBridge.exe $stage
+          $expected = (Get-FileHash $stage).Hash
+          $p = Start-Process -FilePath $target -ArgumentList @('--update-integration-parent', ('"' + $stage + '"')) -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Previous updater parent timeout' }
+          if ($p.ExitCode -ne 0) { throw 'Previous updater parent failed' }
+          $log = $target + '.update.log'
+          $deadline = [DateTime]::UtcNow.AddSeconds(180)
+          while (-not (Test-Path $log) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          if (-not (Test-Path $log)) { throw 'Previous updater did not finish' }
+          $result = Get-Content $log -Raw
+          Write-Host $result
+          if ($result -notmatch '^SUCCESS:') { throw 'Cross-version replacement failed' }
+          if ((Get-FileHash $target).Hash -ne $expected) { throw 'New executable checksum mismatch' }
+          if ((Get-FileHash ($target + '.previous')).Hash -ne $oldHash) { throw 'Recovery executable checksum mismatch' }
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Build persistent-runtime folder edition
         run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name DroidBridge --distpath folder-dist --workpath folder-build --icon assets/DroidBridge.ico --add-data "assets/DroidBridge.ico;assets" --add-data "assets/DroidBridge.webp;assets" main.py
       - name: Verify persistent-runtime edition
@@ -91,10 +119,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = 'v0.5.6'
+          $tag = 'v0.5.7'
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.5.6' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.5.7' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
           gh release upload $tag release/DroidBridge-Windows.zip release/SHA256.txt release/DroidBridge.exe release/DroidBridge.exe.sha256 release/DroidBridge-Folder.zip release/DroidBridge-Folder.zip.sha256 --clobber --repo $env:GITHUB_REPOSITORY

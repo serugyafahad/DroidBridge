@@ -302,5 +302,10 @@ if __name__=='__main__':
         QTimer.singleShot(1200,app.quit)
         sys.exit(app.exec())
     app=QApplication(sys.argv); appearance.configure_app(app); w=Window(); w.show()
-    if '--updated-launch' in sys.argv: QTimer.singleShot(250,updater.acknowledge_startup)
+    if '--updated-launch' in sys.argv:
+        def update_ready():
+            updater.acknowledge_startup()
+            w.status.setText('Updated successfully to '+updater.VERSION)
+            w.log.appendPlainText('Automatic update and restart completed: '+updater.VERSION)
+        QTimer.singleShot(250,update_ready)
     sys.exit(app.exec())

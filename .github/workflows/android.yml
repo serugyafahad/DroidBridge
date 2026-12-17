@@ -1,0 +1,59 @@
+name: Android preview build
+on:
+  push:
+    branches: [android-development]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-preview
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/android-development'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Use existing DroidBridge icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp assets/DroidBridge.webp android/app/src/main/res/drawable-nodpi/droidbridge.webp
+          rm android/app/src/main/res/drawable/droidbridge.xml
+      - name: Compile and lint Android
+        working-directory: android
+        run: gradle --no-daemon assembleDebug lintDebug
+      - name: Verify signed APK
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/DroidBridge.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose release/DroidBridge.apk
+          cd release
+          sha256sum DroidBridge.apk > DroidBridge.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroidBridge-Android
+          path: release/
+          if-no-files-found: error
+      - name: Publish separate Android prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=android-v0.1.0
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "DroidBridge Android 0.1.0 Preview" --notes "Native Android preview. Debug-signed test APK; physical verification pending. Windows release and updater are unchanged."
+          fi
+          gh release upload "$tag" release/DroidBridge.apk release/DroidBridge.apk.sha256 --clobber
+    permissions:
+      contents: write

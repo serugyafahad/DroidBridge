@@ -9,7 +9,7 @@ import sys
 import tempfile
 import urllib.request
 
-VERSION = '0.5.4'
+VERSION = '0.5.5'
 REPO = 'serugyafahad/DroidBridge'
 API = f'https://api.github.com/repos/{REPO}/releases/latest'
 LIMIT = 200 * 1024 * 1024

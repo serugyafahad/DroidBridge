@@ -99,6 +99,8 @@ class Window(QWidget):
         heading=QLabel(name); heading.setObjectName('pageTitle'); l.addWidget(heading)
         b=QToolButton(); b.setText(name); b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon); b.setIconSize(QSize(20,20)); b.setMinimumHeight(40); b.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setToolTip(name); b.setAccessibleName(name); b.setCheckable(True); b.clicked.connect(lambda checked=False,i=idx:self.tabs.setCurrentIndex(i)); self.nav.append(b); self.rail_layout.addWidget(b); return l
     def sync_nav(self,index):
+        if index==3:
+            self.history_view.detail.hide(); self.history_view.list.clearSelection()
         for i,b in enumerate(self.nav): b.setChecked(i==index)
     def app_selection(self,current,previous):
         self.app_title.setText(current.text() if current else 'Select an application'); self.app_summary.setText('Installed Android package' if current else 'Package information and actions appear here.'); self.app_meta.clear()

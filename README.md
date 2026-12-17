@@ -1,4 +1,4 @@
-# DroidBridge 0.5.4
+# DroidBridge 0.5.5
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows
@@ -53,3 +53,6 @@ Installation now requires Android's explicit Success response, displays a comple
 
 ## Automatic restart (0.5.4)
 The standalone updater waits for the old bootloader and application, verifies and smoke-tests the staged executable, replaces it, launches the new copy with a clean environment, and waits for a unique readiness token from the GUI event loop. If startup fails it attempts to stop the new process tree, restore the previous executable and launch it. See the adjacent .update.log for results. CI exercises actual replacement on copies of the same built executable; physical testing and different-version rollback testing are still needed. The folder edition still requires a full-folder download. Upgrading from 0.5.2/0.5.3 uses the old updater once, so reopen manually one last time.
+
+## History refinement (0.5.5)
+The diagnostic details panel is hidden initially and when entering History or refreshing/filtering the records. Clicking or activating an operation reveals its details. Compact rows give more room to the history list.

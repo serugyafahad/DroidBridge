@@ -28,20 +28,21 @@ class HistoryView(QWidget):
         self.search=QLineEdit(); self.search.setPlaceholderText('Search history'); top.addWidget(self.search,1)
         self.filter=QComboBox(); self.filter.addItems(['All','Success','Failed']); top.addWidget(self.filter); l.addLayout(top)
         self.list=QListWidget(); self.list.setIconSize(QSize(24,24)); self.list.setSpacing(3); self.list.setUniformItemSizes(True); l.addWidget(self.list,1)
-        self.detail=QPlainTextEdit(); self.detail.setReadOnly(True); self.detail.setMaximumHeight(110); self.detail.setPlaceholderText('Select an operation to see its full details'); l.addWidget(self.detail)
-        self.search.textChanged.connect(self.render); self.filter.currentTextChanged.connect(self.render); self.list.currentItemChanged.connect(self.selected)
+        self.detail=QPlainTextEdit(); self.detail.setReadOnly(True); self.detail.setMaximumHeight(110); self.detail.setPlaceholderText('Select an operation to see its full details'); l.addWidget(self.detail); self.detail.hide()
+        self.search.textChanged.connect(self.render); self.filter.currentTextChanged.connect(self.render); self.list.itemClicked.connect(self.selected); self.list.itemActivated.connect(self.selected)
     def set_records(self,rows):
         self.records=[x for x in rows if isinstance(x,dict)]; self.render()
     def render(self,*args):
-        self.list.clear(); self.detail.clear(); q=self.search.text().casefold(); f=self.filter.currentText()
+        self.list.clear(); self.detail.clear(); self.detail.hide(); q=self.search.text().casefold(); f=self.filter.currentText()
         for r in self.records:
             status=str(r.get('status','Unknown')); subject=str(r.get('subject','Unknown package')); op=str(r.get('operation','Operation'))
             if f!='All' and status!=f: continue
             if q and q not in (subject+' '+op+' '+status).casefold(): continue
             item=QListWidgetItem(status_icon(status),f"{subject}  ·  {op} {status}\n{display_time(r.get('time'))}")
-            item.setData(Qt.ItemDataRole.UserRole,r); item.setSizeHint(QSize(0,64)); self.list.addItem(item)
+            item.setData(Qt.ItemDataRole.UserRole,r); item.setSizeHint(QSize(0,50)); self.list.addItem(item)
         self.count.setText(f"{self.list.count()} operations  ·  {sum(r.get('status')=='Success' for r in self.records)} successful  ·  {sum(r.get('status')=='Failed' for r in self.records)} failed")
-    def selected(self,item,previous):
-        if not item: self.detail.clear(); return
+    def selected(self,item):
+        if not item: self.detail.clear(); self.detail.hide(); return
         r=item.data(Qt.ItemDataRole.UserRole)
+        self.detail.show()
         self.detail.setPlainText(f"Device: {r.get('device','Unknown')}\n{r.get('detail','')}")

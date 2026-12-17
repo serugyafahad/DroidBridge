@@ -1,6 +1,12 @@
 # DroidBridge 0.4.0
 Native Windows Android package manager using PySide6 and ADB.
 
+## Download for Windows
+
+[**Download latest DroidBridge.exe**](https://github.com/serugyafahad/DroidBridge/releases/latest/download/DroidBridge.exe) · [Portable ZIP](https://github.com/serugyafahad/DroidBridge/releases/latest/download/DroidBridge-Windows.zip) · [All releases](https://github.com/serugyafahad/DroidBridge/releases)
+
+The direct EXE link follows the latest published stable release. Starting with v0.4.0, releases include the standalone executable; if publication is still in progress, use the releases page to check availability. Keep these version-independent download links in future README revisions.
+
 ## Run
 For source execution:
 ```powershell

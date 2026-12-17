@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLab
 import core, advanced, adb_runtime
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtCore import QUrl,QSize,QTimer
-from PySide6.QtGui import QPalette
+from PySide6.QtGui import QPalette,QIcon,QFont
 import appearance, updater
 
 DATA=pathlib.Path(os.getenv('LOCALAPPDATA',str(pathlib.Path.home()/'.local/share')))/'DroidBridge'
@@ -19,22 +19,24 @@ class Worker(QThread):
 
 class Window(QWidget):
     def __init__(self):
-        super().__init__(); self.setWindowTitle('DroidBridge | Android Package Manager'); self.resize(1160,760); self.setMinimumSize(820,580); self.setAcceptDrops(True)
+        super().__init__(); self.setWindowTitle('DroidBridge | Android Package Manager'); self.resize(1100,680); self.setMinimumSize(780,500); self.setAcceptDrops(True)
         self.temp=None; self.worker=None; self.paths=[]; self.info={}; self.all_apps=[]; self.settings=QSettings('DroidBridge','DroidBridge')
         self.root=QVBoxLayout(self); self.root.setContentsMargins(0,0,0,0); self.root.setSpacing(0)
         shell=QHBoxLayout(); shell.setContentsMargins(0,0,0,0); shell.setSpacing(0); self.root.addLayout(shell,1)
-        self.rail=QFrame(); self.rail.setObjectName('rail'); self.rail.setFixedWidth(64); self.rail_layout=QVBoxLayout(self.rail); self.rail_layout.setContentsMargins(8,12,8,12); self.rail_layout.setSpacing(7); shell.addWidget(self.rail)
+        self.rail=QFrame(); self.rail.setObjectName('rail'); self.rail.setFixedWidth(178); self.rail_layout=QVBoxLayout(self.rail); self.rail_layout.setContentsMargins(8,12,8,12); self.rail_layout.setSpacing(7); shell.addWidget(self.rail)
+        brand=QLabel(); brand.setPixmap(appearance.brand_icon().pixmap(42,42)); brand.setAlignment(Qt.AlignmentFlag.AlignCenter); self.rail_layout.addWidget(brand)
+        brand_name=QLabel('DroidBridge'); brand_name.setObjectName('brandName'); brand_name.setAlignment(Qt.AlignmentFlag.AlignCenter); self.rail_layout.addWidget(brand_name)
         body=QWidget(); shell.addWidget(body,1); self.root=QVBoxLayout(body); self.root.setContentsMargins(20,16,20,12); self.root.setSpacing(10)
-        header=QHBoxLayout(); title=QLabel('DroidBridge'); title.setStyleSheet('font-size:24px;font-weight:700'); header.addWidget(title); header.addStretch()
+        header=QHBoxLayout(); title=QLabel('DroidBridge'); title.setObjectName('mainTitle'); header.addWidget(title); header.addStretch()
         self.theme=QComboBox(); self.theme.addItems(['System','Light','Dark']); header.addWidget(self.theme); self.root.addLayout(header)
-        self.root.addWidget(QLabel('Android package manager  ·  0.4.0'))
+        self.root.addWidget(QLabel('Android package manager  ·  '+updater.VERSION))
         row=QHBoxLayout(); self.device=QComboBox(); row.addWidget(self.device,1); self.button(row,'Refresh devices',self.scan); self.root.addLayout(row)
         self.details=QLabel('Connect an authorized device.'); self.details.setWordWrap(True); self.root.addWidget(self.details)
         self.tabs=QTabWidget(); self.tabs.tabBar().hide(); self.root.addWidget(self.tabs,1); self.nav=[]
         p=self.page('Installer'); self.name=QLabel('Drop an APK, XAPK or APKS file here'); p.addWidget(self.name)
         row=QHBoxLayout(); self.button(row,'Choose package',self.choose); self.button(row,'Recommend splits',self.suggest); p.addLayout(row)
         p.addWidget(QLabel('Review the base APK and compatible configuration splits before installing.'))
-        self.parts=QListWidget(); p.addWidget(self.parts,1); self.button(p,'Install selected APKs',self.install)
+        self.parts=QListWidget(); p.addWidget(self.parts,1); self.button(p,'Install selected APKs',self.install).setProperty('role','primary')
         p=self.page('Applications'); split=QSplitter(Qt.Orientation.Horizontal); p.addWidget(split,1); left=QWidget(); split.addWidget(left); p=QVBoxLayout(left); p.setContentsMargins(0,0,12,0); row=QHBoxLayout(); self.search=QLineEdit(); self.search.setPlaceholderText('Filter package names'); row.addWidget(self.search,1); self.system=QCheckBox('Include system apps'); row.addWidget(self.system); self.button(row,'Refresh apps',self.load_apps); p.addLayout(row)
         self.apps=QListWidget(); self.apps.setSpacing(3); p.addWidget(self.apps,1); self.app_count=QLabel('No applications loaded'); p.addWidget(self.app_count)
         right=QFrame(); right.setObjectName('detailPanel'); split.addWidget(right); detail=QVBoxLayout(right); detail.setContentsMargins(20,20,20,20); detail.setSpacing(12)
@@ -46,19 +48,20 @@ class Window(QWidget):
         self.pair_address=QLineEdit(); self.pair_address.setPlaceholderText('Pairing IP:port'); p.addWidget(self.pair_address); self.code=QLineEdit(); self.code.setPlaceholderText('Six-digit pairing code'); self.code.setEchoMode(QLineEdit.EchoMode.Password); p.addWidget(self.code); self.button(p,'Pair device',self.pair)
         self.address=QLineEdit(); self.address.setPlaceholderText('Debugging IP:port'); p.addWidget(self.address); row=QHBoxLayout(); self.button(row,'Connect',self.connect); self.button(row,'Disconnect',self.disconnect); p.addLayout(row); p.addStretch()
         p=self.page('History'); self.history_view=QPlainTextEdit(); self.history_view.setReadOnly(True); p.addWidget(self.history_view); row=QHBoxLayout(); self.button(row,'Refresh history',self.load_history); self.button(row,'Export history',self.export_history); p.addLayout(row)
-        p=self.page('ADB Setup'); self.adb_status=QLabel(); self.adb_status.setWordWrap(True); p.addWidget(self.adb_status)
+        p=self.page('ADB Setup'); self.adb_status=QLabel(); self.adb_status.setObjectName('infoCard'); self.adb_status.setWordWrap(True); p.addWidget(self.adb_status)
         p.addWidget(QLabel('Use existing ADB or import the official Windows Platform Tools ZIP. No PATH changes or administrator access required.'))
-        self.button(p,'Open official download and license',lambda:QDesktopServices.openUrl(QUrl('https://developer.android.com/tools/releases/platform-tools')))
-        self.button(p,'Import downloaded Platform Tools ZIP',self.import_adb); self.button(p,'Check ADB version',self.check_adb); p.addStretch()
-        p=self.page('Updates'); p.addWidget(QLabel('Software updates'))
-        self.update_status=QLabel('Installed version: '+updater.VERSION); self.update_status.setWordWrap(True); p.addWidget(self.update_status)
+        actions=QHBoxLayout(); actions.setSpacing(10); p.addLayout(actions)
+        self.button(actions,'Official download & license',lambda:QDesktopServices.openUrl(QUrl('https://developer.android.com/tools/releases/platform-tools')))
+        self.button(actions,'Import Platform Tools ZIP',self.import_adb).setProperty('role','primary'); self.button(actions,'Check ADB version',self.check_adb); p.addStretch()
+        p=self.page('Updates')
+        self.update_status=QLabel('Installed version: '+updater.VERSION); self.update_status.setObjectName('infoCard'); self.update_status.setWordWrap(True); p.addWidget(self.update_status)
         self.update_info=None; self.update_button=self.button(p,'Check for updates',self.check_updates)
-        self.install_update_button=self.button(p,'Download and install update',self.install_update); self.install_update_button.setEnabled(False)
+        self.install_update_button=self.button(p,'Download and install update',self.install_update); self.install_update_button.setProperty('role','primary'); self.install_update_button.setEnabled(False)
         self.auto_updates=QCheckBox('Automatically check at startup'); self.auto_updates.setChecked(self.settings.value('auto_updates',False,type=bool)); self.auto_updates.toggled.connect(lambda v:self.settings.setValue('auto_updates',v)); p.addWidget(self.auto_updates)
         p.addWidget(QLabel('Only the executable is replaced. ADB files, backups and preferences are preserved.')); p.addStretch()
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.hide(); self.root.addWidget(self.progress)
-        self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(145); self.log.setPlaceholderText('Diagnostics'); self.log.hide(); diag=QPushButton('Diagnostics  ▾'); diag.setCheckable(True); diag.toggled.connect(self.log.setVisible); self.root.addWidget(diag,0,Qt.AlignmentFlag.AlignLeft); self.root.addWidget(self.log)
-        self.status=QLabel('Ready'); self.root.addWidget(self.status)
+        self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(145); self.log.setPlaceholderText('Diagnostics'); self.log.hide(); self.diag=QPushButton('Diagnostics  ▾'); self.diag.setCheckable(True); self.diag.toggled.connect(self.log.setVisible); self.root.addWidget(self.log)
+        self.status=QLabel('Ready'); footer=QHBoxLayout(); footer.addWidget(self.status,1); footer.addWidget(self.diag); self.root.addLayout(footer)
         self.device.currentIndexChanged.connect(self.device_changed); self.search.textChanged.connect(self.filter_apps); self.theme.currentTextChanged.connect(self.apply_theme)
         self.rail_layout.addStretch(); self.tabs.currentChanged.connect(self.sync_nav); self.sync_nav(0); self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.adb_status_refresh(); self.scan() if adb_runtime.locate()[0] else self.tabs.setCurrentIndex(4)
         if self.auto_updates.isChecked() and '--smoke-test' not in sys.argv: QTimer.singleShot(1500,self.startup_update_check)
@@ -88,18 +91,22 @@ class Window(QWidget):
         self.task(lambda:updater.download(info,pathlib.Path(sys.executable).parent),downloaded,'Downloading and verifying update')
     def page(self,name):
         w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(14,14,14,14); idx=self.tabs.addTab(w,name)
-        icons=[QStyle.StandardPixmap.SP_DialogOpenButton,QStyle.StandardPixmap.SP_FileDialogListView,QStyle.StandardPixmap.SP_DriveNetIcon,QStyle.StandardPixmap.SP_FileDialogDetailedView,QStyle.StandardPixmap.SP_ComputerIcon,QStyle.StandardPixmap.SP_BrowserReload]
-        b=QToolButton(); b.setIcon(self.style().standardIcon(icons[idx])); b.setIconSize(QSize(23,23)); b.setFixedSize(46,46); b.setToolTip(name); b.setAccessibleName(name); b.setCheckable(True); b.clicked.connect(lambda checked=False,i=idx:self.tabs.setCurrentIndex(i)); self.nav.append(b); self.rail_layout.addWidget(b); return l
+        heading=QLabel(name); heading.setObjectName('pageTitle'); l.addWidget(heading)
+        b=QToolButton(); b.setText(name); b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon); b.setIconSize(QSize(20,20)); b.setMinimumHeight(40); b.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setToolTip(name); b.setAccessibleName(name); b.setCheckable(True); b.clicked.connect(lambda checked=False,i=idx:self.tabs.setCurrentIndex(i)); self.nav.append(b); self.rail_layout.addWidget(b); return l
     def sync_nav(self,index):
         for i,b in enumerate(self.nav): b.setChecked(i==index)
     def app_selection(self,current,previous):
         self.app_title.setText(current.text() if current else 'Select an application'); self.app_summary.setText('Installed Android package' if current else 'Package information and actions appear here.'); self.app_meta.clear()
     def button(self,layout,text,fn):
-        b=QPushButton(text); b.clicked.connect(fn); layout.addWidget(b); return b
+        b=QPushButton(text); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Fixed); b.clicked.connect(fn)
+        if isinstance(layout,QVBoxLayout): layout.addWidget(b,0,Qt.AlignmentFlag.AlignLeft)
+        else: layout.addWidget(b)
+        return b
     def apply_theme(self,mode):
         self.settings.setValue('theme',mode)
         dark=mode=='Dark' or (mode=='System' and QApplication.palette().color(QPalette.ColorRole.Window).lightness()<128)
         self.setStyleSheet(appearance.stylesheet(dark))
+        for i,b in enumerate(self.nav): b.setIcon(appearance.nav_icon(i,dark))
     def task(self,fn,callback=None,label='Working',audit=None):
         if self.worker and self.worker.isRunning(): return
         self.tabs.setEnabled(False); self.rail.setEnabled(False); self.device.setEnabled(False); self.progress.show(); self.status.setText(label)
@@ -123,7 +130,7 @@ class Window(QWidget):
             if audit: self.load_history()
         self.worker.done.connect(done); self.worker.failed.connect(self.failure); self.worker.finished.connect(self.ready); self.worker.start()
     def failure(self,e):
-        self.log.show(); self.log.appendPlainText('ERROR: '+e); self.status.setText('Failed — see diagnostics'); self.load_history(); QMessageBox.warning(self,'Operation failed',e)
+        self.diag.setChecked(True); self.log.appendPlainText('ERROR: '+e); self.status.setText('Failed — see diagnostics'); self.load_history(); QMessageBox.warning(self,'Operation failed',e)
     def ready(self):
         self.tabs.setEnabled(True); self.rail.setEnabled(True); self.device.setEnabled(True); self.progress.hide()
         if not self.status.text().startswith('Failed'): self.status.setText('Ready')
@@ -244,9 +251,9 @@ class Window(QWidget):
 if __name__=='__main__':
     if '--smoke-test' in sys.argv:
         from PySide6.QtCore import QTimer
-        app=QApplication([sys.argv[0]])
+        app=QApplication([sys.argv[0]]); appearance.configure_app(app)
         # Avoid device scans on CI; exercise actual widget initialization.
         Window.scan=lambda self: None
         w=Window(); w.show(); QTimer.singleShot(700,app.quit)
         sys.exit(app.exec())
-    app=QApplication(sys.argv); w=Window(); w.show(); sys.exit(app.exec())
+    app=QApplication(sys.argv); appearance.configure_app(app); w=Window(); w.show(); sys.exit(app.exec())

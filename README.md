@@ -1,14 +1,14 @@
-# DroidBridge 0.2.0
+# DroidBridge 0.2.1
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Run
-Install Google.PlatformTools with winget, restart the terminal, then:
+For source execution:
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
-Or download the Windows build artifact from Actions after a successful run. ADB remains an external prerequisite.
+Or download the Windows build artifact from Actions after a successful run. ADB is discovered automatically from a sibling platform-tools directory, an embedded directory, the app-managed folder, PATH or Android SDK. If missing, the ADB Setup tab opens Google's official download and license page and imports a user-selected Windows ZIP into %LOCALAPPDATA%/DroidBridge/platform-tools. No manual PATH changes. ADB then works offline. The public EXE does not redistribute Google's SDK binaries; the ZIP must be acquired by the user. For offline portable use, place your own extracted platform-tools folder next to the EXE, preserving all notices. USB drivers may still be required.
 
 ## Features
 - USB and Android 11+ wireless debugging pairing/connection; explicit target selection.

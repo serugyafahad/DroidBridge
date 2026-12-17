@@ -1,8 +1,9 @@
 import subprocess, shutil, zipfile, tempfile, pathlib, os
+import adb_runtime
 
 def adb(*args):
-    exe = shutil.which('adb')
-    if not exe: raise RuntimeError('ADB not found. Install Google.PlatformTools and restart Windows Terminal.')
+    exe, source = adb_runtime.locate()
+    if not exe: raise RuntimeError('ADB not found. Open the ADB Setup tab to import official Platform Tools.')
     p = subprocess.run([exe, *args], capture_output=True, text=True, errors='replace', timeout=900, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if p.returncode: raise RuntimeError((p.stdout+'\n'+p.stderr).strip())
     return (p.stdout+'\n'+p.stderr).strip()

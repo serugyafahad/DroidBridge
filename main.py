@@ -1,7 +1,9 @@
 import sys, tempfile, pathlib, os
 from PySide6.QtCore import Qt,QThread,Signal,QSettings
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,QListWidget,QListWidgetItem,QPlainTextEdit,QFileDialog,QMessageBox,QTabWidget,QLineEdit,QCheckBox,QInputDialog,QProgressBar)
-import core, advanced
+import core, advanced, adb_runtime
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QUrl
 
 DATA=pathlib.Path(os.getenv('LOCALAPPDATA',str(pathlib.Path.home()/'.local/share')))/'DroidBridge'
 HISTORY=DATA/'history.jsonl'
@@ -20,7 +22,7 @@ class Window(QWidget):
         self.root=QVBoxLayout(self); self.root.setContentsMargins(24,20,24,20); self.root.setSpacing(12)
         header=QHBoxLayout(); title=QLabel('DroidBridge'); title.setStyleSheet('font-size:30px;font-weight:700'); header.addWidget(title); header.addStretch()
         self.theme=QComboBox(); self.theme.addItems(['System','Light','Dark']); header.addWidget(self.theme); self.root.addLayout(header)
-        self.root.addWidget(QLabel('ANDROID PACKAGE MANAGER   /   0.2.0'))
+        self.root.addWidget(QLabel('ANDROID PACKAGE MANAGER   /   0.2.1'))
         row=QHBoxLayout(); self.device=QComboBox(); row.addWidget(self.device,1); self.button(row,'Refresh devices',self.scan); self.root.addLayout(row)
         self.details=QLabel('Connect an authorized device.'); self.details.setWordWrap(True); self.root.addWidget(self.details)
         self.tabs=QTabWidget(); self.root.addWidget(self.tabs,1)
@@ -34,11 +36,15 @@ class Window(QWidget):
         self.pair_address=QLineEdit(); self.pair_address.setPlaceholderText('Pairing IP:port'); p.addWidget(self.pair_address); self.code=QLineEdit(); self.code.setPlaceholderText('Six-digit pairing code'); self.code.setEchoMode(QLineEdit.EchoMode.Password); p.addWidget(self.code); self.button(p,'Pair device',self.pair)
         self.address=QLineEdit(); self.address.setPlaceholderText('Debugging IP:port'); p.addWidget(self.address); row=QHBoxLayout(); self.button(row,'Connect',self.connect); self.button(row,'Disconnect',self.disconnect); p.addLayout(row); p.addStretch()
         p=self.page('History'); self.history_view=QPlainTextEdit(); self.history_view.setReadOnly(True); p.addWidget(self.history_view); row=QHBoxLayout(); self.button(row,'Refresh history',self.load_history); self.button(row,'Export history',self.export_history); p.addLayout(row)
+        p=self.page('ADB Setup'); self.adb_status=QLabel(); self.adb_status.setWordWrap(True); p.addWidget(self.adb_status)
+        p.addWidget(QLabel('Use existing ADB or import the official Windows Platform Tools ZIP. No PATH changes or administrator access required.'))
+        self.button(p,'Open official download and license',lambda:QDesktopServices.openUrl(QUrl('https://developer.android.com/tools/releases/platform-tools')))
+        self.button(p,'Import downloaded Platform Tools ZIP',self.import_adb); self.button(p,'Check ADB version',self.check_adb); p.addStretch()
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.hide(); self.root.addWidget(self.progress)
         self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(145); self.log.setPlaceholderText('Diagnostics'); self.root.addWidget(self.log)
         self.status=QLabel('Ready'); self.root.addWidget(self.status)
         self.device.currentIndexChanged.connect(self.device_changed); self.search.textChanged.connect(self.filter_apps); self.theme.currentTextChanged.connect(self.apply_theme)
-        self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.scan()
+        self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.adb_status_refresh(); self.scan() if adb_runtime.locate()[0] else self.tabs.setCurrentIndex(self.tabs.count()-1)
     def page(self,name):
         w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(14,14,14,14); self.tabs.addTab(w,name); return l
     def button(self,layout,text,fn):
@@ -82,6 +88,18 @@ class Window(QWidget):
         s=self.serial()
         if not s: QMessageBox.warning(self,'Device','Connect and authorize a device first.')
         return s
+    def adb_status_refresh(self):
+        path,source=adb_runtime.locate(); self.adb_status.setText(f'{source}: {path or "Import Platform Tools to get started."}')
+    def import_adb(self):
+        path,_=QFileDialog.getOpenFileName(self,'Select official Windows Platform Tools ZIP','','ZIP archives (*.zip)')
+        if not path: return
+        if QMessageBox.question(self,'Trust and license','Import only a ZIP obtained from Google after reviewing its license. The included adb.exe will be executed to verify the version. Continue?')!=QMessageBox.StandardButton.Yes: return
+        def done(result):
+            self.log.appendPlainText('Platform Tools imported: '+result); self.adb_status_refresh()
+            self.status.setText('Imported — refresh devices')
+        self.task(lambda:adb_runtime.import_tools(path),done,'Importing Platform Tools')
+    def check_adb(self):
+        self.adb_status_refresh(); self.task(lambda:core.adb('version'),self.log.appendPlainText,'Checking ADB')
     def scan(self):
         def work():
             rows=core.devices(); data={}

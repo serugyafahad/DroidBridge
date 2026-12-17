@@ -6,3 +6,5 @@ dist/
 *.apk
 *.xapk
 *.apks
+
+platform-tools/

@@ -1,0 +1,12 @@
+# Physical acceptance tests
+- Connect USB; approve debugging; refresh and verify model, Android, ABI and DPI.
+- Load the Jigsaw XAPK; verify base, arm64 and xxhdpi selected; install and open on phone.
+- Try invalid and truncated archives; expect diagnostics, no installation.
+- Test a normal APK, an incompatible ABI, and an ambiguous APKS; review selections.
+- Pair Android 11+ wireless debugging using pairing IP/port/code; connect via debugging IP/port; refresh and install.
+- Connect two devices and verify actions target only the selected one.
+- List third-party apps, filter, read version, backup a disposable app; restore from its APKS.
+- Uninstall only a disposable test app after confirmation; verify history.
+- Change theme, restart, verify preference persists; export history.
+- Run Windows executable downloaded from Actions with ADB on PATH.
+- Verify device disconnection, insufficient space and signature conflict produce meaningful errors.

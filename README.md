@@ -1,16 +1,25 @@
-# DroidBridge — Stage 01
-Native Python/PySide6 Android package installer for Windows. Requires trusted packages, authorized USB debugging and ADB on PATH.
+# DroidBridge 0.2.0
+Native Windows Android package manager using PySide6 and ADB.
 
-## Run in PowerShell
+## Run
+Install Google.PlatformTools with winget, restart the terminal, then:
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
-Select a device and package. For split archives manually check the base APK and matching architecture/DPI splits; for the Jigsaw example check all three. APKS archives may contain multiple mutually exclusive variants; do not select all blindly. Archive CRC checks are not signature or malware verification. Android performs installation validation. OBB archives are not supported yet. Existing apps are updated with -r, without uninstalling first.
+Or download the Windows build artifact from Actions after a successful run. ADB remains an external prerequisite.
 
-## Development status
-Stage 01 source implementation; Windows GUI/device testing pending. Intelligent split selection, wireless pairing, backups, history and EXE packaging are future phases.
+## Features
+- USB and Android 11+ wireless debugging pairing/connection; explicit target selection.
+- APK/XAPK/APKS extraction, CRC checks, manual selection and conservative filename-based ABI/DPI/language suggestions.
+- Installed package list, filter, version details, uninstall confirmation, APK-only backup to APKS, restore through Installer.
+- Local JSONL history, diagnostic output, system/light/dark themes, background operations.
+- Windows CI tests and PyInstaller executable build.
+
+## Limitations
+Suggestions are not full bundletool TOC resolution: multi-variant APKS, dynamic features, and unusual split names require manual review. OBB-containing archives are rejected. CRC is not signature/malware verification. APK backups exclude private app data. Only use trusted packages/devices. Wireless pairing uses separate pairing and debugging ports; refresh devices after connecting. Uninstall may erase data. No root, downgrade or security bypass.
+Physical Android testing and Windows GUI testing are pending. See TEST_PLAN.md.
 
 ## Tests
 `python -m unittest -v`

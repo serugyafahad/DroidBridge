@@ -9,7 +9,7 @@ import sys
 import tempfile
 import urllib.request
 
-VERSION = '0.5.1'
+VERSION = '0.5.2'
 REPO = 'serugyafahad/DroidBridge'
 API = f'https://api.github.com/repos/{REPO}/releases/latest'
 LIMIT = 200 * 1024 * 1024
@@ -90,23 +90,28 @@ try {
     if ($test.ExitCode -ne 0) { throw 'New version startup test failed' }
     if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force }
     [System.IO.File]::Replace($staged,$target,$backup)
-    try { Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) }
-    catch { [System.IO.File]::Replace($backup,$target,$null); throw }
-    'Update installed; previous executable retained.' | Set-Content -LiteralPath $log
+    'Update installed; previous executable retained. Open DroidBridge manually from Explorer.' | Set-Content -LiteralPath $log
+    Add-Type -AssemblyName System.Windows.Forms
+    [void][System.Windows.Forms.MessageBox]::Show('Update installed. Open DroidBridge again from File Explorer.','DroidBridge update')
 } catch {
     $_.ToString() | Set-Content -LiteralPath $log
-    if (Test-Path -LiteralPath $target) { Start-Process -FilePath $target }
+    Add-Type -AssemblyName System.Windows.Forms
+    [void][System.Windows.Forms.MessageBox]::Show('Update failed. Open the existing EXE manually. See '+$log,'DroidBridge update')
     exit 1
 }
 '''
 def restart_environment(environ):
-    env = dict(environ)
+    env = {k:v for k,v in environ.items() if not k.upper().startswith(('_PYI_', '_MEI')) and k.upper() not in ('QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','PYTHONHOME','PYTHONPATH')}
     env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
     return env
+
+def folder_build():
+    return bool(getattr(sys,'frozen',False) and getattr(sys,'_MEIPASS',None) and pathlib.Path(sys._MEIPASS).resolve() == pathlib.Path(sys.executable).resolve().parent/'_internal')
 
 def schedule(staged, expected):
     if os.name != 'nt' or not getattr(sys,'frozen',False):
         raise RuntimeError('In-place updates require the compiled Windows executable')
+    if folder_build(): raise RuntimeError('Folder edition requires a complete folder update')
     target = pathlib.Path(sys.executable).resolve()
     staged = pathlib.Path(staged).resolve()
     if staged.parent != target.parent or staged == target:

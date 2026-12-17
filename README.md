@@ -1,9 +1,9 @@
-# DroidBridge 0.5.1
+# DroidBridge 0.5.2
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows
 
-[**Download latest DroidBridge.exe**](https://github.com/serugyafahad/DroidBridge/releases/latest/download/DroidBridge.exe) · [Portable ZIP](https://github.com/serugyafahad/DroidBridge/releases/latest/download/DroidBridge-Windows.zip) · [All releases](https://github.com/serugyafahad/DroidBridge/releases)
+[**Download latest DroidBridge.exe**](https://github.com/serugyafahad/DroidBridge/releases/latest/download/DroidBridge.exe) · [Persistent-runtime folder (recommended for DLL errors)](https://github.com/serugyafahad/DroidBridge/releases/latest/download/DroidBridge-Folder.zip) · [Portable ZIP](https://github.com/serugyafahad/DroidBridge/releases/latest/download/DroidBridge-Windows.zip) · [All releases](https://github.com/serugyafahad/DroidBridge/releases)
 
 The direct EXE link follows the latest published stable release. Starting with v0.4.0, releases include the standalone executable; if publication is still in progress, use the releases page to check availability. Keep these version-independent download links in future README revisions.
 
@@ -37,10 +37,13 @@ Use the GitHub Releases ZIP, extract all files, then run DroidBridge.exe. On a P
 Compact navigation rail, split application browser and contextual package details, collapsible diagnostics, light/dark/system themes. Package list displays Android identifiers; real application labels and icons are not implemented yet.
 
 ## Updates
-Install 0.4.0 once from Releases (ZIP or standalone EXE). Future stable releases publish DroidBridge.exe and its SHA-256 file. The Updates page checks GitHub and offers an explicit install. A fixed PowerShell helper waits for exit, verifies the checksum again, smoke-tests the new EXE, replaces it and restarts. The old EXE is retained as .previous. If necessary close the application and restore that file manually. No delta updates yet; the EXE is still roughly the size of the ZIP. Checksums detect corruption, not compromise of the release publisher; binaries are unsigned. The folder must be writable. Physical replacement testing remains pending.
+Install 0.4.0 once from Releases (ZIP or standalone EXE). Future stable releases publish DroidBridge.exe and its SHA-256 file. The Updates page checks GitHub and offers an explicit install. A fixed PowerShell helper waits for exit, verifies the checksum again, smoke-tests the new EXE, replaces it and asks the user to reopen it manually. The old EXE is retained as .previous. If necessary close the application and restore that file manually. No delta updates yet; the EXE is still roughly the size of the ZIP. Checksums detect corruption, not compromise of the release publisher; binaries are unsigned. The folder must be writable. Physical replacement testing remains pending.
 
 ## Visual refresh
 Segoe UI typography, compact buttons with hover/pressed/focus/disabled states, labeled vector navigation, cyan accent, supplied DroidBridge brand icon, and compact ADB actions. The supplied icon is stored in assets/DroidBridge.webp at 96 px and converted to a multi-size ICO during Windows builds.
 
 ## Restart recovery (0.5.1)
 If a previous updater reports a missing Python DLL in a temporary _MEI directory, close the error and launch the EXE directly from Explorer. If needed, download the latest standalone EXE using the link above and replace only the closed executable. The updater now requests a fresh PyInstaller environment and waits for the old bootloader to exit. A frozen subprocess restart smoke test is included in CI. The full in-place replacement still requires physical testing.
+
+## Persistent runtime edition (0.5.2)
+If the standalone EXE fails to load Python DLLs from _MEI, download DroidBridge-Folder.zip, extract the whole folder, and launch DroidBridge.exe beside _internal. Do not move the EXE away from _internal. This edition does not extract Python into TEMP. Folder edition updates require the full folder ZIP; use the Releases link in the Updates page. The standalone updater now strips stale runtime variables and no longer automatically relaunches after replacement. ADB and history settings remain independent of the runtime. Full updater and physical testing are still pending.

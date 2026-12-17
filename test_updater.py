@@ -21,4 +21,5 @@ class UpdaterTests(unittest.TestCase):
         env=restart_environment(original)
         self.assertEqual(env['PYINSTALLER_RESET_ENVIRONMENT'],'1')
         self.assertEqual(env['PATH'],'system')
+        self.assertNotIn('_PYI_APPLICATION_HOME_DIR',env)
         self.assertNotIn('PYINSTALLER_RESET_ENVIRONMENT',original)

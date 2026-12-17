@@ -31,6 +31,15 @@ jobs:
           $p = Start-Process -FilePath "$PWD/dist/DroidBridge.exe" -ArgumentList '--restart-smoke-test' -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'Restart test timed out' }
           if ($p.ExitCode -ne 0) { throw "Restart test exit code $($p.ExitCode)" }
+      - name: Build persistent-runtime folder edition
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name DroidBridge --distpath folder-dist --workpath folder-build --icon assets/DroidBridge.ico --add-data "assets/DroidBridge.ico;assets" --add-data "assets/DroidBridge.webp;assets" main.py
+      - name: Verify persistent-runtime edition
+        shell: pwsh
+        run: |
+          if (-not (Test-Path folder-dist/DroidBridge/_internal/python313.dll)) { throw 'Missing persistent Python runtime' }
+          $p = Start-Process -FilePath "$PWD/folder-dist/DroidBridge/DroidBridge.exe" -ArgumentList '--smoke-test' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Folder GUI test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Folder GUI exit code $($p.ExitCode)" }
       - name: Create distribution
         shell: pwsh
         run: |
@@ -38,6 +47,9 @@ jobs:
           Copy-Item dist/DroidBridge.exe,README.md,TEST_PLAN.md,Setup-ADB.ps1 release/DroidBridge/
           Compress-Archive -Path release/DroidBridge -DestinationPath release/DroidBridge-Windows.zip
           (Get-FileHash release/DroidBridge-Windows.zip -Algorithm SHA256).Hash.ToLower() + '  DroidBridge-Windows.zip' | Set-Content release/SHA256.txt
+          Copy-Item README.md,TEST_PLAN.md,Setup-ADB.ps1 folder-dist/DroidBridge/
+          Compress-Archive -Path folder-dist/DroidBridge -DestinationPath release/DroidBridge-Folder.zip
+          (Get-FileHash release/DroidBridge-Folder.zip -Algorithm SHA256).Hash.ToLower() + '  DroidBridge-Folder.zip' | Set-Content release/DroidBridge-Folder.zip.sha256
           Copy-Item dist/DroidBridge.exe release/DroidBridge.exe
           (Get-FileHash release/DroidBridge.exe -Algorithm SHA256).Hash.ToLower() + '  DroidBridge.exe' | Set-Content release/DroidBridge.exe.sha256
       - uses: actions/upload-artifact@v7
@@ -57,13 +69,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = 'v0.5.1'
+          $tag = 'v0.5.2'
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.5.1' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.5.2' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
-          gh release upload $tag release/DroidBridge-Windows.zip release/SHA256.txt release/DroidBridge.exe release/DroidBridge.exe.sha256 --clobber --repo $env:GITHUB_REPOSITORY
+          gh release upload $tag release/DroidBridge-Windows.zip release/SHA256.txt release/DroidBridge.exe release/DroidBridge.exe.sha256 release/DroidBridge-Folder.zip release/DroidBridge-Folder.zip.sha256 --clobber --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
     permissions:
       contents: write

@@ -57,6 +57,7 @@ class Window(QWidget):
         self.update_status=QLabel('Installed version: '+updater.VERSION); self.update_status.setObjectName('infoCard'); self.update_status.setWordWrap(True); p.addWidget(self.update_status)
         self.update_info=None; self.update_button=self.button(p,'Check for updates',self.check_updates)
         self.install_update_button=self.button(p,'Download and install update',self.install_update); self.install_update_button.setProperty('role','primary'); self.install_update_button.setEnabled(False)
+        self.button(p,'Open GitHub Releases',lambda:QDesktopServices.openUrl(QUrl('https://github.com/serugyafahad/DroidBridge/releases')))
         self.auto_updates=QCheckBox('Automatically check at startup'); self.auto_updates.setChecked(self.settings.value('auto_updates',False,type=bool)); self.auto_updates.toggled.connect(lambda v:self.settings.setValue('auto_updates',v)); p.addWidget(self.auto_updates)
         p.addWidget(QLabel('Only the executable is replaced. ADB files, backups and preferences are preserved.')); p.addStretch()
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.hide(); self.root.addWidget(self.progress)
@@ -75,11 +76,12 @@ class Window(QWidget):
     def show_update(self,info):
         self.update_info=info
         self.update_status.setText('Installed version: '+updater.VERSION+ (' | Available: '+info['tag']+f" ({info['size']/1048576:.1f} MiB)" if info else ' | Up to date'))
-        self.install_update_button.setEnabled(info is not None and getattr(sys,'frozen',False))
+        self.install_update_button.setEnabled(info is not None and getattr(sys,'frozen',False) and not updater.folder_build())
+        if info and updater.folder_build(): self.update_status.setText(self.update_status.text()+' | Folder edition: download the new full folder from GitHub Releases.')
         if info and self.tabs.currentIndex()!=5: self.nav[5].setToolTip('Updates — new version available')
     def install_update(self):
-        if not self.update_info or not getattr(sys,'frozen',False): return
-        if QMessageBox.question(self,'Install update','Download the verified executable and restart DroidBridge?')!=QMessageBox.StandardButton.Yes:return
+        if not self.update_info or not getattr(sys,'frozen',False) or updater.folder_build(): return
+        if QMessageBox.question(self,'Install update','Download the verified executable, close DroidBridge and reopen manually after the completion message?')!=QMessageBox.StandardButton.Yes:return
         info=self.update_info.copy()
         def downloaded(result):
             staged,expected=result

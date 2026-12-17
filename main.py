@@ -6,6 +6,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtCore import QUrl,QSize,QTimer
 from PySide6.QtGui import QPalette,QIcon,QFont
 import appearance, updater
+import history_ui
 
 DATA=pathlib.Path(os.getenv('LOCALAPPDATA',str(pathlib.Path.home()/'.local/share')))/'DroidBridge'
 HISTORY=DATA/'history.jsonl'
@@ -20,7 +21,7 @@ class Worker(QThread):
 class Window(QWidget):
     def __init__(self):
         super().__init__(); self.setWindowTitle('DroidBridge | Android Package Manager'); self.resize(1100,680); self.setMinimumSize(780,500); self.setAcceptDrops(True)
-        self.temp=None; self.worker=None; self.paths=[]; self.info={}; self.all_apps=[]; self.settings=QSettings('DroidBridge','DroidBridge')
+        self.temp=None; self.worker=None; self.last_install=None; self.operation_success=False; self.paths=[]; self.info={}; self.all_apps=[]; self.settings=QSettings('DroidBridge','DroidBridge')
         self.root=QVBoxLayout(self); self.root.setContentsMargins(0,0,0,0); self.root.setSpacing(0)
         shell=QHBoxLayout(); shell.setContentsMargins(0,0,0,0); shell.setSpacing(0); self.root.addLayout(shell,1)
         self.rail=QFrame(); self.rail.setObjectName('rail'); self.rail.setFixedWidth(178); self.rail_layout=QVBoxLayout(self.rail); self.rail_layout.setContentsMargins(8,12,8,12); self.rail_layout.setSpacing(7); shell.addWidget(self.rail)
@@ -36,7 +37,9 @@ class Window(QWidget):
         p=self.page('Installer'); self.name=QLabel('Drop an APK, XAPK or APKS file here'); p.addWidget(self.name)
         row=QHBoxLayout(); self.button(row,'Choose package',self.choose); self.button(row,'Recommend splits',self.suggest); p.addLayout(row)
         p.addWidget(QLabel('Review the base APK and compatible configuration splits before installing.'))
-        self.parts=QListWidget(); p.addWidget(self.parts,1); self.button(p,'Install selected APKs',self.install).setProperty('role','primary')
+        self.parts=QListWidget(); p.addWidget(self.parts,1); self.install_button=self.button(p,'Install selected APKs',self.install); self.install_button.setProperty('role','primary'); self.install_button.setEnabled(False)
+        self.install_result=QLabel('Select a package to begin.'); self.install_result.setWordWrap(True); p.addWidget(self.install_result)
+        self.parts.itemChanged.connect(self.sync_install_button)
         p=self.page('Applications'); split=QSplitter(Qt.Orientation.Horizontal); p.addWidget(split,1); left=QWidget(); split.addWidget(left); p=QVBoxLayout(left); p.setContentsMargins(0,0,12,0); row=QHBoxLayout(); self.search=QLineEdit(); self.search.setPlaceholderText('Filter package names'); row.addWidget(self.search,1); self.system=QCheckBox('Include system apps'); row.addWidget(self.system); self.button(row,'Refresh apps',self.load_apps); p.addLayout(row)
         self.apps=QListWidget(); self.apps.setSpacing(3); p.addWidget(self.apps,1); self.app_count=QLabel('No applications loaded'); p.addWidget(self.app_count)
         right=QFrame(); right.setObjectName('detailPanel'); split.addWidget(right); detail=QVBoxLayout(right); detail.setContentsMargins(20,20,20,20); detail.setSpacing(12)
@@ -47,7 +50,7 @@ class Window(QWidget):
         p=self.page('Wireless'); p.addWidget(QLabel('Android 11+: enable Wireless debugging. Pair using the pairing endpoint and code, then connect using the separate debugging endpoint.'))
         self.pair_address=QLineEdit(); self.pair_address.setPlaceholderText('Pairing IP:port'); p.addWidget(self.pair_address); self.code=QLineEdit(); self.code.setPlaceholderText('Six-digit pairing code'); self.code.setEchoMode(QLineEdit.EchoMode.Password); p.addWidget(self.code); self.button(p,'Pair device',self.pair)
         self.address=QLineEdit(); self.address.setPlaceholderText('Debugging IP:port'); p.addWidget(self.address); row=QHBoxLayout(); self.button(row,'Connect',self.connect); self.button(row,'Disconnect',self.disconnect); p.addLayout(row); p.addStretch()
-        p=self.page('History'); self.history_view=QPlainTextEdit(); self.history_view.setReadOnly(True); p.addWidget(self.history_view); row=QHBoxLayout(); self.button(row,'Refresh history',self.load_history); self.button(row,'Export history',self.export_history); p.addLayout(row)
+        p=self.page('History'); self.history_view=history_ui.HistoryView(); p.addWidget(self.history_view,1); row=QHBoxLayout(); self.button(row,'Refresh history',self.load_history); self.button(row,'Export history',self.export_history); p.addLayout(row)
         p=self.page('ADB Setup'); self.adb_status=QLabel(); self.adb_status.setObjectName('infoCard'); self.adb_status.setWordWrap(True); p.addWidget(self.adb_status)
         p.addWidget(QLabel('Use existing ADB or import the official Windows Platform Tools ZIP. No PATH changes or administrator access required.'))
         actions=QHBoxLayout(); actions.setSpacing(10); p.addLayout(actions)
@@ -110,7 +113,8 @@ class Window(QWidget):
         self.setStyleSheet(appearance.stylesheet(dark))
         for i,b in enumerate(self.nav): b.setIcon(appearance.nav_icon(i,dark))
     def task(self,fn,callback=None,label='Working',audit=None):
-        if self.worker and self.worker.isRunning(): return
+        if self.worker is not None: return
+        self.operation_success=False
         self.tabs.setEnabled(False); self.rail.setEnabled(False); self.device.setEnabled(False); self.progress.show(); self.status.setText(label)
         def job():
             try:
@@ -127,16 +131,19 @@ class Window(QWidget):
         self.worker=Worker(job,self)
         def done(pair):
             result,warning=pair
+            self.operation_success=True
             if warning: self.log.appendPlainText(warning)
             if callback: callback(result)
             if audit: self.load_history()
         self.worker.done.connect(done); self.worker.failed.connect(self.failure); self.worker.finished.connect(self.ready); self.worker.start()
     def failure(self,e):
+        if self.status.text()=='Installing APKs': self.install_result.setText('✕ Installation failed. Reconnect the device if needed, then retry.')
         self.diag.setChecked(True); self.log.appendPlainText('ERROR: '+e); self.status.setText('Failed — see diagnostics'); self.load_history(); QMessageBox.warning(self,'Operation failed',e)
     def ready(self):
         self.tabs.setEnabled(True); self.rail.setEnabled(True); self.device.setEnabled(True); self.progress.hide()
-        if not self.status.text().startswith('Failed'): self.status.setText('Ready')
+        if not self.status.text().startswith(('Failed','Installed')): self.status.setText('Ready')
         self.worker.deleteLater(); self.worker=None
+        self.sync_install_button()
         if getattr(self,'restart_after_update',False): self.close()
     def serial(self): return self.device.currentData()
     def require(self):
@@ -175,6 +182,7 @@ class Window(QWidget):
         self.details.setText(f"{d.get('model','Unknown model')} | Android {d.get('android','?')} | DPI {d.get('dpi','?')} | {', '.join(d.get('abis',[]))}" if s else 'No authorized device selected.')
         self.all_apps=[]; self.apps.clear()
         if self.paths: self.suggest()
+        self.sync_install_button()
     def choose(self):
         p,_=QFileDialog.getOpenFileName(self,'Choose package','','Android packages (*.apk *.xapk *.apks)')
         if p: self.load(p)
@@ -185,7 +193,7 @@ class Window(QWidget):
         urls=e.mimeData().urls()
         if urls and urls[0].isLocalFile(): self.tabs.setCurrentIndex(0); self.load(urls[0].toLocalFile())
     def load(self,path):
-        self.paths=[]; self.parts.clear(); self.name.setText(pathlib.Path(path).name)
+        self.paths=[]; self.parts.clear(); self.last_install=None; self.install_result.setText('Inspecting package…'); self.name.setText(pathlib.Path(path).name)
         if self.temp: self.temp.cleanup()
         self.temp=tempfile.TemporaryDirectory(prefix='DroidBridge-')
         self.task(lambda:core.extract(path,self.temp.name),self.show_parts,'Inspecting archive')
@@ -194,17 +202,40 @@ class Window(QWidget):
         for p in paths:
             i=QListWidgetItem(f'{p.name}  |  {p.stat().st_size/1048576:.2f} MiB'); i.setFlags(i.flags()|Qt.ItemFlag.ItemIsUserCheckable); i.setCheckState(Qt.CheckState.Unchecked); self.parts.addItem(i)
         self.suggest()
+        self.install_result.setText('Ready to install. Review the selected components.')
     def suggest(self):
         selected,notes=advanced.recommend(self.paths,self.info.get(self.serial(),{}))
         for n,p in enumerate(self.paths): self.parts.item(n).setCheckState(Qt.CheckState.Checked if p in selected else Qt.CheckState.Unchecked)
         if self.paths: self.log.appendPlainText('\n'.join(notes))
+        self.sync_install_button()
+    def selected_paths(self):
+        return [p for n,p in enumerate(self.paths) if n<self.parts.count() and self.parts.item(n).checkState()==Qt.CheckState.Checked]
+    def install_key(self):
+        return (self.serial(),tuple(str(p) for p in self.selected_paths()))
+    def sync_install_button(self,*args):
+        if not hasattr(self,'install_button'): return
+        key=self.install_key()
+        done=self.last_install==key
+        self.install_button.setText('Installed successfully' if done else 'Install selected APKs')
+        self.install_button.setEnabled(bool(key[0] and key[1] and not done and self.worker is None))
     def install(self):
+        if self.worker is not None: return
         s=self.require()
         if not s: return
-        paths=[p for n,p in enumerate(self.paths) if self.parts.item(n).checkState()==Qt.CheckState.Checked]
-        if not paths: QMessageBox.warning(self,'Package','Select APK components first.'); return
-        if QMessageBox.question(self,'Confirm installation',f'Install {len(paths)} APK(s) on {s}? Only install trusted packages.')!=QMessageBox.StandardButton.Yes: return
-        self.task(lambda:core.install(s,paths),self.log.appendPlainText,'Installing APKs',('Install',s,self.name.text()))
+        paths=self.selected_paths()
+        if not paths or self.last_install==self.install_key(): return
+        if QMessageBox.question(self,'Confirm installation',f'Install {len(paths)} APK(s) on the selected device? Only install trusted packages.')!=QMessageBox.StandardButton.Yes:return
+        key=self.install_key()
+        self.install_result.setText('Installing… Do not disconnect your device.')
+        self.install_button.setEnabled(False)
+        def success(result):
+            self.last_install=key
+            self.log.appendPlainText(result)
+            self.install_result.setText('✓ Installation successful. The operation has finished.')
+            self.status.setText('Installed successfully')
+            self.sync_install_button()
+            QMessageBox.information(self,'Installation complete','The application was installed successfully.')
+        self.task(lambda:core.install(s,paths),success,'Installing APKs',('Install',s,self.name.text()))
     def load_apps(self):
         s=self.require()
         if s:
@@ -238,8 +269,8 @@ class Window(QWidget):
     def disconnect(self):
         a=self.address.text(); self.task(lambda:core.adb('disconnect',advanced.endpoint(a)),self.log.appendPlainText,'Disconnecting — refresh devices afterward')
     def load_history(self):
-        try: self.history_view.setPlainText('\n\n'.join(f"{x['time']} | {x['operation']} | {x['status']}\n{x['subject']} | {x['device']}\n{x['detail']}" for x in advanced.history(HISTORY)))
-        except (OSError,KeyError) as e: self.log.appendPlainText(str(e))
+        try: self.history_view.set_records(advanced.history(HISTORY))
+        except (OSError,ValueError) as e: self.log.appendPlainText(str(e))
     def export_history(self):
         out,_=QFileDialog.getSaveFileName(self,'Export history','DroidBridge-history.jsonl','JSON lines (*.jsonl)')
         if out:

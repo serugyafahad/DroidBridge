@@ -37,4 +37,7 @@ def install(serial, paths):
     for path in paths:
         with zipfile.ZipFile(path) as z:
             if 'AndroidManifest.xml' not in z.namelist(): raise ValueError(f'Invalid APK: {path.name}')
-    return adb('-s',serial,'install' if len(paths)==1 else 'install-multiple','-r',*[str(p) for p in paths])
+    if adb('-s',serial,'get-state').strip()!='device': raise RuntimeError('Selected device is not connected. Reconnect and refresh devices.')
+    result=adb('-s',serial,'install' if len(paths)==1 else 'install-multiple','-r',*[str(p) for p in paths])
+    if not any(line.strip()=='Success' for line in result.splitlines()): raise RuntimeError('Installation was not confirmed by Android:\n'+result)
+    return result

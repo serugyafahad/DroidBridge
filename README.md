@@ -1,4 +1,4 @@
-# DroidBridge 0.5.2
+# DroidBridge 0.5.3
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows
@@ -47,3 +47,6 @@ If a previous updater reports a missing Python DLL in a temporary _MEI directory
 
 ## Persistent runtime edition (0.5.2)
 If the standalone EXE fails to load Python DLLs from _MEI, download DroidBridge-Folder.zip, extract the whole folder, and launch DroidBridge.exe beside _internal. Do not move the EXE away from _internal. This edition does not extract Python into TEMP. Folder edition updates require the full folder ZIP; use the Releases link in the Updates page. The standalone updater now strips stale runtime variables and no longer automatically relaunches after replacement. ADB and history settings remain independent of the runtime. Full updater and physical testing are still pending.
+
+## Installation and history (0.5.3)
+Installation now requires Android's explicit Success response, displays a completion dialog, and prevents repeat installation of the same selected package on the same device until a package is loaded again. Failed operations can be retried. History uses status icons, local timestamps, search, status filters and selectable diagnostic details. Existing JSONL records are retained. Physical testing is pending.

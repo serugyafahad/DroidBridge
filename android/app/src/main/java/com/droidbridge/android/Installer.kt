@@ -74,7 +74,7 @@ object Installer {
         return total
     }
     fun load(context: Context, uri: Uri): PackageSet {
-        val name = context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
+        val name = if (uri.scheme == "file") File(requireNotNull(uri.path)).name else context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: "package.apk"
         val dir = File(context.cacheDir,"packages/"+UUID.randomUUID()).apply { mkdirs() }

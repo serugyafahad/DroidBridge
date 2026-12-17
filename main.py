@@ -1,9 +1,11 @@
 import sys, tempfile, pathlib, os
 from PySide6.QtCore import Qt,QThread,Signal,QSettings
-from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,QListWidget,QListWidgetItem,QPlainTextEdit,QFileDialog,QMessageBox,QTabWidget,QLineEdit,QCheckBox,QInputDialog,QProgressBar)
+from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,QListWidget,QListWidgetItem,QPlainTextEdit,QFileDialog,QMessageBox,QTabWidget,QLineEdit,QCheckBox,QInputDialog,QProgressBar,QFrame,QSplitter,QToolButton,QStyle,QSizePolicy)
 import core, advanced, adb_runtime
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QUrl,QSize
+from PySide6.QtGui import QPalette
+import appearance
 
 DATA=pathlib.Path(os.getenv('LOCALAPPDATA',str(pathlib.Path.home()/'.local/share')))/'DroidBridge'
 HISTORY=DATA/'history.jsonl'
@@ -17,21 +19,29 @@ class Worker(QThread):
 
 class Window(QWidget):
     def __init__(self):
-        super().__init__(); self.setWindowTitle('DroidBridge | Android Package Manager'); self.resize(1040,760); self.setAcceptDrops(True)
+        super().__init__(); self.setWindowTitle('DroidBridge | Android Package Manager'); self.resize(1160,760); self.setMinimumSize(820,580); self.setAcceptDrops(True)
         self.temp=None; self.worker=None; self.paths=[]; self.info={}; self.all_apps=[]; self.settings=QSettings('DroidBridge','DroidBridge')
-        self.root=QVBoxLayout(self); self.root.setContentsMargins(24,20,24,20); self.root.setSpacing(12)
-        header=QHBoxLayout(); title=QLabel('DroidBridge'); title.setStyleSheet('font-size:30px;font-weight:700'); header.addWidget(title); header.addStretch()
+        self.root=QVBoxLayout(self); self.root.setContentsMargins(0,0,0,0); self.root.setSpacing(0)
+        shell=QHBoxLayout(); shell.setContentsMargins(0,0,0,0); shell.setSpacing(0); self.root.addLayout(shell,1)
+        self.rail=QFrame(); self.rail.setObjectName('rail'); self.rail.setFixedWidth(64); self.rail_layout=QVBoxLayout(self.rail); self.rail_layout.setContentsMargins(8,12,8,12); self.rail_layout.setSpacing(7); shell.addWidget(self.rail)
+        body=QWidget(); shell.addWidget(body,1); self.root=QVBoxLayout(body); self.root.setContentsMargins(20,16,20,12); self.root.setSpacing(10)
+        header=QHBoxLayout(); title=QLabel('DroidBridge'); title.setStyleSheet('font-size:24px;font-weight:700'); header.addWidget(title); header.addStretch()
         self.theme=QComboBox(); self.theme.addItems(['System','Light','Dark']); header.addWidget(self.theme); self.root.addLayout(header)
-        self.root.addWidget(QLabel('ANDROID PACKAGE MANAGER   /   0.2.2'))
+        self.root.addWidget(QLabel('Android package manager  ·  0.3.0'))
         row=QHBoxLayout(); self.device=QComboBox(); row.addWidget(self.device,1); self.button(row,'Refresh devices',self.scan); self.root.addLayout(row)
         self.details=QLabel('Connect an authorized device.'); self.details.setWordWrap(True); self.root.addWidget(self.details)
-        self.tabs=QTabWidget(); self.root.addWidget(self.tabs,1)
+        self.tabs=QTabWidget(); self.tabs.tabBar().hide(); self.root.addWidget(self.tabs,1); self.nav=[]
         p=self.page('Installer'); self.name=QLabel('Drop an APK, XAPK or APKS file here'); p.addWidget(self.name)
         row=QHBoxLayout(); self.button(row,'Choose package',self.choose); self.button(row,'Recommend splits',self.suggest); p.addLayout(row)
         p.addWidget(QLabel('Review the base APK and compatible configuration splits before installing.'))
         self.parts=QListWidget(); p.addWidget(self.parts,1); self.button(p,'Install selected APKs',self.install)
-        p=self.page('Applications'); row=QHBoxLayout(); self.search=QLineEdit(); self.search.setPlaceholderText('Filter package names'); row.addWidget(self.search,1); self.system=QCheckBox('Include system apps'); row.addWidget(self.system); self.button(row,'Refresh apps',self.load_apps); p.addLayout(row)
-        self.apps=QListWidget(); p.addWidget(self.apps,1); row=QHBoxLayout(); self.button(row,'Details',self.app_details); self.button(row,'Backup APKs',self.backup); self.button(row,'Uninstall',self.remove); p.addLayout(row)
+        p=self.page('Applications'); split=QSplitter(Qt.Orientation.Horizontal); p.addWidget(split,1); left=QWidget(); split.addWidget(left); p=QVBoxLayout(left); p.setContentsMargins(0,0,12,0); row=QHBoxLayout(); self.search=QLineEdit(); self.search.setPlaceholderText('Filter package names'); row.addWidget(self.search,1); self.system=QCheckBox('Include system apps'); row.addWidget(self.system); self.button(row,'Refresh apps',self.load_apps); p.addLayout(row)
+        self.apps=QListWidget(); self.apps.setSpacing(3); p.addWidget(self.apps,1); self.app_count=QLabel('No applications loaded'); p.addWidget(self.app_count)
+        right=QFrame(); right.setObjectName('detailPanel'); split.addWidget(right); detail=QVBoxLayout(right); detail.setContentsMargins(20,20,20,20); detail.setSpacing(12)
+        self.app_title=QLabel('Select an application'); self.app_title.setWordWrap(True); self.app_title.setObjectName('detailTitle'); detail.addWidget(self.app_title)
+        self.app_summary=QLabel('Package information and actions appear here.'); self.app_summary.setWordWrap(True); detail.addWidget(self.app_summary)
+        self.app_meta=QPlainTextEdit(); self.app_meta.setReadOnly(True); self.app_meta.setPlaceholderText('Select Details to retrieve version information'); detail.addWidget(self.app_meta,1)
+        row=QHBoxLayout(); self.button(row,'Details',self.app_details); self.button(row,'Backup APKs',self.backup); detail.addLayout(row); danger=self.button(detail,'Uninstall',self.remove); danger.setObjectName('danger'); split.setSizes([570,350]); split.setChildrenCollapsible(False); self.apps.currentItemChanged.connect(self.app_selection)
         p=self.page('Wireless'); p.addWidget(QLabel('Android 11+: enable Wireless debugging. Pair using the pairing endpoint and code, then connect using the separate debugging endpoint.'))
         self.pair_address=QLineEdit(); self.pair_address.setPlaceholderText('Pairing IP:port'); p.addWidget(self.pair_address); self.code=QLineEdit(); self.code.setPlaceholderText('Six-digit pairing code'); self.code.setEchoMode(QLineEdit.EchoMode.Password); p.addWidget(self.code); self.button(p,'Pair device',self.pair)
         self.address=QLineEdit(); self.address.setPlaceholderText('Debugging IP:port'); p.addWidget(self.address); row=QHBoxLayout(); self.button(row,'Connect',self.connect); self.button(row,'Disconnect',self.disconnect); p.addLayout(row); p.addStretch()
@@ -41,23 +51,27 @@ class Window(QWidget):
         self.button(p,'Open official download and license',lambda:QDesktopServices.openUrl(QUrl('https://developer.android.com/tools/releases/platform-tools')))
         self.button(p,'Import downloaded Platform Tools ZIP',self.import_adb); self.button(p,'Check ADB version',self.check_adb); p.addStretch()
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.hide(); self.root.addWidget(self.progress)
-        self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(145); self.log.setPlaceholderText('Diagnostics'); self.root.addWidget(self.log)
+        self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(145); self.log.setPlaceholderText('Diagnostics'); self.log.hide(); diag=QPushButton('Diagnostics  ▾'); diag.setCheckable(True); diag.toggled.connect(self.log.setVisible); self.root.addWidget(diag,0,Qt.AlignmentFlag.AlignLeft); self.root.addWidget(self.log)
         self.status=QLabel('Ready'); self.root.addWidget(self.status)
         self.device.currentIndexChanged.connect(self.device_changed); self.search.textChanged.connect(self.filter_apps); self.theme.currentTextChanged.connect(self.apply_theme)
-        self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.adb_status_refresh(); self.scan() if adb_runtime.locate()[0] else self.tabs.setCurrentIndex(self.tabs.count()-1)
+        self.rail_layout.addStretch(); self.tabs.currentChanged.connect(self.sync_nav); self.sync_nav(0); self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.adb_status_refresh(); self.scan() if adb_runtime.locate()[0] else self.tabs.setCurrentIndex(self.tabs.count()-1)
     def page(self,name):
-        w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(14,14,14,14); self.tabs.addTab(w,name); return l
+        w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(14,14,14,14); idx=self.tabs.addTab(w,name)
+        icons=[QStyle.StandardPixmap.SP_DialogOpenButton,QStyle.StandardPixmap.SP_FileDialogListView,QStyle.StandardPixmap.SP_DriveNetIcon,QStyle.StandardPixmap.SP_FileDialogDetailedView,QStyle.StandardPixmap.SP_ComputerIcon]
+        b=QToolButton(); b.setIcon(self.style().standardIcon(icons[idx])); b.setIconSize(QSize(23,23)); b.setFixedSize(46,46); b.setToolTip(name); b.setAccessibleName(name); b.setCheckable(True); b.clicked.connect(lambda checked=False,i=idx:self.tabs.setCurrentIndex(i)); self.nav.append(b); self.rail_layout.addWidget(b); return l
+    def sync_nav(self,index):
+        for i,b in enumerate(self.nav): b.setChecked(i==index)
+    def app_selection(self,current,previous):
+        self.app_title.setText(current.text() if current else 'Select an application'); self.app_summary.setText('Installed Android package' if current else 'Package information and actions appear here.'); self.app_meta.clear()
     def button(self,layout,text,fn):
         b=QPushButton(text); b.clicked.connect(fn); layout.addWidget(b); return b
     def apply_theme(self,mode):
         self.settings.setValue('theme',mode)
-        base='QWidget{font-family:Arial;font-size:13px} QPushButton{padding:8px 12px;border:1px solid #708399;border-radius:6px} QPushButton:hover{border-color:#38bdf8} QLineEdit,QComboBox,QListWidget,QPlainTextEdit{padding:5px;border:1px solid #708399;border-radius:5px} QTabBar::tab{padding:9px 16px} QPushButton:disabled{color:#8793a0}'
-        if mode=='Dark': base+='QWidget{background:#101827;color:#e2e8f0} QLineEdit,QListWidget,QPlainTextEdit,QComboBox{background:#182438} QPushButton{background:#24354a} QTabBar::tab:selected{background:#244764}'
-        if mode=='Light': base+='QWidget{background:#f5f8fc;color:#182438} QLineEdit,QListWidget,QPlainTextEdit,QComboBox{background:white} QPushButton{background:#e6f2fc} QTabBar::tab:selected{background:#dbeafe}'
-        self.setStyleSheet(base)
+        dark=mode=='Dark' or (mode=='System' and QApplication.palette().color(QPalette.ColorRole.Window).lightness()<128)
+        self.setStyleSheet(appearance.stylesheet(dark))
     def task(self,fn,callback=None,label='Working',audit=None):
         if self.worker and self.worker.isRunning(): return
-        self.tabs.setEnabled(False); self.device.setEnabled(False); self.progress.show(); self.status.setText(label)
+        self.tabs.setEnabled(False); self.rail.setEnabled(False); self.device.setEnabled(False); self.progress.show(); self.status.setText(label)
         def job():
             try:
                 result=fn()
@@ -78,9 +92,9 @@ class Window(QWidget):
             if audit: self.load_history()
         self.worker.done.connect(done); self.worker.failed.connect(self.failure); self.worker.finished.connect(self.ready); self.worker.start()
     def failure(self,e):
-        self.log.appendPlainText('ERROR: '+e); self.status.setText('Failed — see diagnostics'); self.load_history(); QMessageBox.warning(self,'Operation failed',e)
+        self.log.show(); self.log.appendPlainText('ERROR: '+e); self.status.setText('Failed — see diagnostics'); self.load_history(); QMessageBox.warning(self,'Operation failed',e)
     def ready(self):
-        self.tabs.setEnabled(True); self.device.setEnabled(True); self.progress.hide()
+        self.tabs.setEnabled(True); self.rail.setEnabled(True); self.device.setEnabled(True); self.progress.hide()
         if not self.status.text().startswith('Failed'): self.status.setText('Ready')
         self.worker.deleteLater(); self.worker=None
     def serial(self): return self.device.currentData()
@@ -156,14 +170,14 @@ class Window(QWidget):
             system=self.system.isChecked(); self.task(lambda:advanced.apps(s,system),self.show_apps,'Loading applications')
     def show_apps(self,apps): self.all_apps=apps; self.filter_apps()
     def filter_apps(self):
-        q=self.search.text().lower(); self.apps.clear(); self.apps.addItems([p for p in self.all_apps if q in p.lower()])
+        q=self.search.text().lower(); self.apps.clear(); matches=[p for p in self.all_apps if q in p.lower()]; self.apps.addItems(matches); self.app_count.setText(f'{len(matches)} of {len(self.all_apps)} packages')
     def chosen(self):
         i=self.apps.currentItem()
         if not i: QMessageBox.warning(self,'Application','Select an application first.')
         return i.text() if i else None
     def app_details(self):
         s=self.require(); p=self.chosen() if s else None
-        if p: self.task(lambda:advanced.app_info(s,p),lambda r:QMessageBox.information(self,p,r),'Reading package details')
+        if p: self.task(lambda:advanced.app_info(s,p),self.app_meta.setPlainText,'Reading package details')
     def backup(self):
         s=self.require(); p=self.chosen() if s else None
         if not p:return

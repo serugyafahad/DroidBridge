@@ -1,4 +1,4 @@
-# DroidBridge 0.2.2
+# DroidBridge 0.3.0
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Run
@@ -26,3 +26,6 @@ Physical Android testing and Windows GUI testing are pending. See TEST_PLAN.md.
 
 ## Download and portable setup
 Use the GitHub Releases ZIP, extract all files, then run DroidBridge.exe. On a PC without ADB, right-click Setup-ADB.ps1 and run with PowerShell, or open PowerShell in the extracted folder and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\\Setup-ADB.ps1`. Review Google's terms before accepting. This downloads the official ADB binaries and notices beside the EXE for personal use; no public redistribution of unreviewed SDK binaries. The folder is then portable and offline-capable. The build runs a compiled GUI smoke test; this does not test an Android device.
+
+## Interface
+Compact navigation rail, split application browser and contextual package details, collapsible diagnostics, light/dark/system themes. Package list displays Android identifiers; real application labels and icons are not implemented yet.

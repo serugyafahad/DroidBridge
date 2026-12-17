@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt,QPointF,QRectF
 
 def brand_icon():
     root=pathlib.Path(getattr(sys,'_MEIPASS',pathlib.Path(__file__).resolve().parent))
-    icon=QIcon(str(root/'assets'/'DroidBridge.webp'))
+    icon=QIcon(str(root/'assets'/'loader-icon.png'))
     if icon.isNull(): icon=QIcon(str(root/'assets'/'DroidBridge.ico'))
     return icon
 
@@ -12,6 +12,8 @@ def configure_app(app):
     if os.name=='nt':
         try: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('DroidBridge.PackageManager')
         except Exception: pass
+    app.setApplicationName('DroidBridge')
+    app.setApplicationDisplayName('DroidBridge')
     app.setStyle('Fusion')
     app.setFont(QFont('Segoe UI',10))
     app.setWindowIcon(brand_icon())

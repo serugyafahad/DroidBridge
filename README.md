@@ -1,4 +1,4 @@
-# DroidBridge 0.5.7
+# DroidBridge 0.5.8
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows
@@ -62,3 +62,6 @@ Build 13 exposed a missing Get-FileHash cmdlet in the Windows PowerShell helper.
 
 ## Cross-version update verification (0.5.7)
 The release pipeline tests the actual published 0.5.6 executable replacing itself with the new build and receiving the GUI readiness token. Successful normal restart displays an updated-successfully status. This is an integration-mode test; normal startup on a user's PC and automatic rollback remain separate acceptance tests.
+
+## Windows identity and icon (0.5.8)
+The simplified monochrome loader is now the application and executable icon. Windows version resources identify the product as DroidBridge. The actual executable must retain its .exe extension; the optional Create-Shortcut.ps1 script creates a desktop shortcut named DroidBridge which continues pointing to the same file after in-place updates. Windows SmartScreen/Open File security prompts may appear for unsigned executables; metadata and shortcuts do not eliminate them. Trusted Authenticode signing is a separate release requirement. No security settings are disabled. Automatic restart is retained.

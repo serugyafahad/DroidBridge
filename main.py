@@ -68,7 +68,7 @@ class Window(QWidget):
         self.status=QLabel('Ready'); footer=QHBoxLayout(); footer.addWidget(self.status,1); footer.addWidget(self.diag); self.root.addLayout(footer)
         self.device.currentIndexChanged.connect(self.device_changed); self.search.textChanged.connect(self.filter_apps); self.theme.currentTextChanged.connect(self.apply_theme)
         self.rail_layout.addStretch(); self.tabs.currentChanged.connect(self.sync_nav); self.sync_nav(0); self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.adb_status_refresh(); self.scan() if adb_runtime.locate()[0] else self.tabs.setCurrentIndex(4)
-        if self.auto_updates.isChecked() and '--smoke-test' not in sys.argv: QTimer.singleShot(1500,self.startup_update_check)
+        if self.auto_updates.isChecked() and not any(a in sys.argv for a in ('--smoke-test','--update-integration-child')): QTimer.singleShot(1500,self.startup_update_check)
     def startup_update_check(self):
         if self.worker:
             QTimer.singleShot(1500,self.startup_update_check); return
@@ -84,7 +84,7 @@ class Window(QWidget):
         if info and self.tabs.currentIndex()!=5: self.nav[5].setToolTip('Updates — new version available')
     def install_update(self):
         if not self.update_info or not getattr(sys,'frozen',False) or updater.folder_build(): return
-        if QMessageBox.question(self,'Install update','Download the verified executable, close DroidBridge and reopen manually after the completion message?')!=QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,'Install update','Download the verified executable and restart DroidBridge automatically?')!=QMessageBox.StandardButton.Yes:return
         info=self.update_info.copy()
         def downloaded(result):
             staged,expected=result
@@ -286,11 +286,19 @@ if __name__=='__main__':
         import subprocess
         p=subprocess.run([sys.executable,'--smoke-test'],env=updater.restart_environment(os.environ),timeout=120)
         sys.exit(p.returncode)
-    if '--smoke-test' in sys.argv:
+    if '--update-integration-parent' in sys.argv:
+        import hashlib
+        staged=pathlib.Path(sys.argv[-1]); expected=hashlib.sha256(staged.read_bytes()).hexdigest()
+        updater.schedule(staged,expected,integration=True); sys.exit(0)
+    if '--smoke-test' in sys.argv or '--update-integration-child' in sys.argv:
         from PySide6.QtCore import QTimer
         app=QApplication([sys.argv[0]]); appearance.configure_app(app)
         # Avoid device scans on CI; exercise actual widget initialization.
         Window.scan=lambda self: None
-        w=Window(); w.show(); QTimer.singleShot(700,app.quit)
+        w=Window(); w.show()
+        if '--update-integration-child' in sys.argv: QTimer.singleShot(100,updater.acknowledge_startup)
+        QTimer.singleShot(1200,app.quit)
         sys.exit(app.exec())
-    app=QApplication(sys.argv); appearance.configure_app(app); w=Window(); w.show(); sys.exit(app.exec())
+    app=QApplication(sys.argv); appearance.configure_app(app); w=Window(); w.show()
+    if '--updated-launch' in sys.argv: QTimer.singleShot(250,updater.acknowledge_startup)
+    sys.exit(app.exec())

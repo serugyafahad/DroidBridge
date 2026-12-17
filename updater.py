@@ -9,7 +9,7 @@ import sys
 import tempfile
 import urllib.request
 
-VERSION = '0.5.3'
+VERSION = '0.5.4'
 REPO = 'serugyafahad/DroidBridge'
 API = f'https://api.github.com/repos/{REPO}/releases/latest'
 LIMIT = 200 * 1024 * 1024
@@ -71,44 +71,89 @@ def download(info, folder):
 # All user-controlled paths are passed through environment variables, not interpolated into code.
 HELPER = r'''
 $ErrorActionPreference = 'Stop'
-$env:PYINSTALLER_RESET_ENVIRONMENT = '1'
 $target = $env:DB_TARGET
 $staged = $env:DB_STAGED
 $backup = $target + '.previous'
 $log = $target + '.update.log'
+$marker = $staged + '.ready'
+$replaced = $false
+$launched = $null
+$ci = $env:DB_TEST -eq '1'
+function Clean-Environment {
+    Get-ChildItem Env: | Where-Object { $_.Name -match '^(_PYI_|_MEI)' -or $_.Name -in @('QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','PYTHONHOME','PYTHONPATH') } | ForEach-Object { Remove-Item -LiteralPath ('Env:'+$_.Name) }
+    $env:PYINSTALLER_RESET_ENVIRONMENT = '1'
+}
+function Start-Fresh($exe,$arguments) {
+    Clean-Environment
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe
+    $psi.WorkingDirectory = Split-Path -Parent $exe
+    $psi.UseShellExecute = $false
+    $psi.Arguments = $arguments
+    return [System.Diagnostics.Process]::Start($psi)
+}
+function Stop-Tree($proc) {
+    if ($null -ne $proc -and -not $proc.HasExited) {
+        & "$env:SystemRoot\System32\taskkill.exe" /PID $proc.Id /T /F | Out-Null
+        if (-not $proc.WaitForExit(15000)) { throw 'Updated process could not be stopped' }
+    }
+}
 try {
-    $p = Get-Process -Id ([int]$env:DB_PID) -ErrorAction SilentlyContinue
-    if ($p -and -not $p.WaitForExit(120000)) { throw 'DroidBridge did not close' }
-    # The onefile bootloader parent can still hold the executable briefly after its child exits.
-    if ($env:DB_PARENT_PID) {
-        $parent = Get-Process -Id ([int]$env:DB_PARENT_PID) -ErrorAction SilentlyContinue
-        if ($parent -and -not $parent.WaitForExit(120000)) { throw 'DroidBridge bootloader did not close' }
+    foreach ($idText in @($env:DB_PID,$env:DB_PARENT_PID)) {
+        if ($idText) {
+            $old = Get-Process -Id ([int]$idText) -ErrorAction SilentlyContinue
+            if ($old -and -not $old.WaitForExit(120000)) { throw 'Old application did not close' }
+        }
     }
     if ((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash.ToLower() -ne $env:DB_HASH) { throw 'Checksum mismatch' }
-    $test = Start-Process -FilePath $staged -ArgumentList '--smoke-test' -PassThru
-    if (-not $test.WaitForExit(120000)) { $test.Kill(); throw 'New version startup test timed out' }
-    if ($test.ExitCode -ne 0) { throw 'New version startup test failed' }
+    $test = Start-Fresh $staged '--smoke-test'
+    if (-not $test.WaitForExit(120000)) { Stop-Tree $test; throw 'Startup test timed out' }
+    if ($test.ExitCode -ne 0) { throw 'Startup test failed' }
     if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force }
     [System.IO.File]::Replace($staged,$target,$backup)
-    'Update installed; previous executable retained. Open DroidBridge manually from Explorer.' | Set-Content -LiteralPath $log
-    Add-Type -AssemblyName System.Windows.Forms
-    [void][System.Windows.Forms.MessageBox]::Show('Update installed. Open DroidBridge again from File Explorer.','DroidBridge update')
+    $replaced = $true
+    $env:DB_READY_FILE = $marker
+    $env:DB_READY_TOKEN = [guid]::NewGuid().ToString('N')
+    $token = $env:DB_READY_TOKEN
+    $arg = if ($ci) { '--update-integration-child' } else { '--updated-launch' }
+    $launched = Start-Fresh $target $arg
+    $deadline = [DateTime]::UtcNow.AddSeconds(90)
+    $ready = $false
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if ((Test-Path -LiteralPath $marker) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $token)) { $ready = $true; break }
+        if ($launched.HasExited) { throw 'Updated application exited before readiness confirmation' }
+        Start-Sleep -Milliseconds 200
+    }
+    if (-not $ready) { throw 'Updated application did not confirm GUI readiness' }
+    Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue
+    'SUCCESS: executable replaced and GUI readiness confirmed.' | Set-Content -LiteralPath $log
+    if ($ci) { if (-not $launched.WaitForExit(15000)) { Stop-Tree $launched; throw 'Integration child failed to exit' } }
+    exit 0
 } catch {
-    $_.ToString() | Set-Content -LiteralPath $log
-    Add-Type -AssemblyName System.Windows.Forms
-    [void][System.Windows.Forms.MessageBox]::Show('Update failed. Open the existing EXE manually. See '+$log,'DroidBridge update')
+    $reason = $_.ToString()
+    try {
+        Stop-Tree $launched
+        if ($replaced) { [System.IO.File]::Replace($backup,$target,$null) }
+        Remove-Item Env:DB_READY_FILE,Env:DB_READY_TOKEN -ErrorAction SilentlyContinue
+        if (-not $ci) { $null = Start-Fresh $target '' }
+        ('FAILED: '+$reason+'; previous executable retained or restored.') | Set-Content -LiteralPath $log
+    } catch {
+        ('RECOVERY REQUIRED: '+$reason+'; '+$_.ToString()) | Set-Content -LiteralPath $log
+    }
     exit 1
 }
 '''
 def restart_environment(environ):
     env = {k:v for k,v in environ.items() if not k.upper().startswith(('_PYI_', '_MEI')) and k.upper() not in ('QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','PYTHONHOME','PYTHONPATH')}
+    env.pop('DB_READY_FILE',None)
+    env.pop('DB_READY_TOKEN',None)
     env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
     return env
 
 def folder_build():
     return bool(getattr(sys,'frozen',False) and getattr(sys,'_MEIPASS',None) and pathlib.Path(sys._MEIPASS).resolve() == pathlib.Path(sys.executable).resolve().parent/'_internal')
 
-def schedule(staged, expected):
+def schedule(staged, expected, integration=False):
     if os.name != 'nt' or not getattr(sys,'frozen',False):
         raise RuntimeError('In-place updates require the compiled Windows executable')
     if folder_build(): raise RuntimeError('Folder edition requires a complete folder update')
@@ -118,7 +163,7 @@ def schedule(staged, expected):
         raise ValueError('Update must be staged beside the executable')
     ps = pathlib.Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
     env = restart_environment(os.environ)
-    env.update(DB_TARGET=str(target),DB_STAGED=str(staged),DB_PID=str(os.getpid()),DB_PARENT_PID=str(os.getppid()),DB_HASH=expected)
+    env.update(DB_TARGET=str(target),DB_STAGED=str(staged),DB_PID=str(os.getpid()),DB_PARENT_PID=str(os.getppid()),DB_HASH=expected,DB_TEST='1' if integration else '0')
     import base64
     encoded = base64.b64encode(HELPER.encode('utf-16le')).decode('ascii')
     import ctypes
@@ -126,6 +171,16 @@ def schedule(staged, expected):
     kernel = ctypes.windll.kernel32
     kernel.SetDllDirectoryW(None)
     try:
-        subprocess.Popen([str(ps),'-NoProfile','-NonInteractive','-EncodedCommand',encoded],env=env,cwd=str(target.parent),creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        return subprocess.Popen([str(ps),'-NoProfile','-NonInteractive','-EncodedCommand',encoded],env=env,cwd=str(target.parent),creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     finally:
         if getattr(sys,'_MEIPASS',None): kernel.SetDllDirectoryW(str(sys._MEIPASS))
+
+def acknowledge_startup():
+    """Called only after the new GUI has entered its event loop."""
+    marker=os.environ.pop('DB_READY_FILE',None)
+    token=os.environ.pop('DB_READY_TOKEN',None)
+    if marker and token:
+        path=pathlib.Path(marker)
+        if path.parent.resolve()!=pathlib.Path(sys.executable).resolve().parent or not path.name.startswith('.DroidBridge-update-') or not path.name.endswith('.exe.ready'):
+            raise ValueError('Invalid update readiness path')
+        path.write_text(token,encoding='utf-8')

@@ -1,4 +1,4 @@
-# DroidBridge 0.5.3
+# DroidBridge 0.5.4
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows
@@ -37,7 +37,7 @@ Use the GitHub Releases ZIP, extract all files, then run DroidBridge.exe. On a P
 Compact navigation rail, split application browser and contextual package details, collapsible diagnostics, light/dark/system themes. Package list displays Android identifiers; real application labels and icons are not implemented yet.
 
 ## Updates
-Install 0.4.0 once from Releases (ZIP or standalone EXE). Future stable releases publish DroidBridge.exe and its SHA-256 file. The Updates page checks GitHub and offers an explicit install. A fixed PowerShell helper waits for exit, verifies the checksum again, smoke-tests the new EXE, replaces it and asks the user to reopen it manually. The old EXE is retained as .previous. If necessary close the application and restore that file manually. No delta updates yet; the EXE is still roughly the size of the ZIP. Checksums detect corruption, not compromise of the release publisher; binaries are unsigned. The folder must be writable. Physical replacement testing remains pending.
+Install 0.4.0 once from Releases (ZIP or standalone EXE). Future stable releases publish DroidBridge.exe and its SHA-256 file. The Updates page checks GitHub and offers an explicit install. A fixed PowerShell helper waits for exit, verifies the checksum again, smoke-tests the new EXE, replaces it, automatically launches it with a clean environment, and waits for GUI readiness confirmation. The old EXE is retained as .previous. If necessary close the application and restore that file manually. No delta updates yet; the EXE is still roughly the size of the ZIP. Checksums detect corruption, not compromise of the release publisher; binaries are unsigned. The folder must be writable. Physical replacement testing remains pending.
 
 ## Visual refresh
 Segoe UI typography, compact buttons with hover/pressed/focus/disabled states, labeled vector navigation, cyan accent, supplied DroidBridge brand icon, and compact ADB actions. The supplied icon is stored in assets/DroidBridge.webp at 96 px and converted to a multi-size ICO during Windows builds.
@@ -46,7 +46,10 @@ Segoe UI typography, compact buttons with hover/pressed/focus/disabled states, l
 If a previous updater reports a missing Python DLL in a temporary _MEI directory, close the error and launch the EXE directly from Explorer. If needed, download the latest standalone EXE using the link above and replace only the closed executable. The updater now requests a fresh PyInstaller environment and waits for the old bootloader to exit. A frozen subprocess restart smoke test is included in CI. The full in-place replacement still requires physical testing.
 
 ## Persistent runtime edition (0.5.2)
-If the standalone EXE fails to load Python DLLs from _MEI, download DroidBridge-Folder.zip, extract the whole folder, and launch DroidBridge.exe beside _internal. Do not move the EXE away from _internal. This edition does not extract Python into TEMP. Folder edition updates require the full folder ZIP; use the Releases link in the Updates page. The standalone updater now strips stale runtime variables and no longer automatically relaunches after replacement. ADB and history settings remain independent of the runtime. Full updater and physical testing are still pending.
+If the standalone EXE fails to load Python DLLs from _MEI, download DroidBridge-Folder.zip, extract the whole folder, and launch DroidBridge.exe beside _internal. Do not move the EXE away from _internal. This edition does not extract Python into TEMP. Folder edition updates require the full folder ZIP; use the Releases link in the Updates page. The standalone updater now strips stale runtime variables and since 0.5.4 automatically relaunches with a readiness handshake. ADB and history settings remain independent of the runtime. Full updater and physical testing are still pending.
 
 ## Installation and history (0.5.3)
 Installation now requires Android's explicit Success response, displays a completion dialog, and prevents repeat installation of the same selected package on the same device until a package is loaded again. Failed operations can be retried. History uses status icons, local timestamps, search, status filters and selectable diagnostic details. Existing JSONL records are retained. Physical testing is pending.
+
+## Automatic restart (0.5.4)
+The standalone updater waits for the old bootloader and application, verifies and smoke-tests the staged executable, replaces it, launches the new copy with a clean environment, and waits for a unique readiness token from the GUI event loop. If startup fails it attempts to stop the new process tree, restore the previous executable and launch it. See the adjacent .update.log for results. CI exercises actual replacement on copies of the same built executable; physical testing and different-version rollback testing are still needed. The folder edition still requires a full-folder download. Upgrading from 0.5.2/0.5.3 uses the old updater once, so reopen manually one last time.

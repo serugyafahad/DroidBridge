@@ -31,6 +31,28 @@ jobs:
           $p = Start-Process -FilePath "$PWD/dist/DroidBridge.exe" -ArgumentList '--restart-smoke-test' -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'Restart test timed out' }
           if ($p.ExitCode -ne 0) { throw "Restart test exit code $($p.ExitCode)" }
+      - name: Exercise actual frozen replacement and readiness handshake
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'DroidBridge update integration'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          $target = Join-Path $root 'DroidBridge.exe'
+          $stage = Join-Path $root '.DroidBridge-update-ci.exe'
+          Copy-Item dist/DroidBridge.exe $target
+          Copy-Item dist/DroidBridge.exe $stage
+          $expected = (Get-FileHash $stage).Hash
+          $p = Start-Process -FilePath $target -ArgumentList @('--update-integration-parent', ('"' + $stage + '"')) -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Updater parent timeout' }
+          if ($p.ExitCode -ne 0) { throw 'Updater parent failed' }
+          $log = $target + '.update.log'
+          $deadline = [DateTime]::UtcNow.AddSeconds(180)
+          while (-not (Test-Path $log) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          if (-not (Test-Path $log)) { throw 'Updater did not finish' }
+          $result = Get-Content $log -Raw
+          Write-Host $result
+          if ($result -notmatch '^SUCCESS:') { throw 'Replacement integration failed' }
+          if (-not (Test-Path ($target + '.previous'))) { throw 'Missing recovery executable' }
+          if ((Get-FileHash $target).Hash -ne $expected) { throw 'Replacement checksum mismatch' }
       - name: Build persistent-runtime folder edition
         run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name DroidBridge --distpath folder-dist --workpath folder-build --icon assets/DroidBridge.ico --add-data "assets/DroidBridge.ico;assets" --add-data "assets/DroidBridge.webp;assets" main.py
       - name: Verify persistent-runtime edition
@@ -69,10 +91,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = 'v0.5.3'
+          $tag = 'v0.5.4'
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.5.3' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.5.4' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
           gh release upload $tag release/DroidBridge-Windows.zip release/SHA256.txt release/DroidBridge.exe release/DroidBridge.exe.sha256 release/DroidBridge-Folder.zip release/DroidBridge-Folder.zip.sha256 --clobber --repo $env:GITHUB_REPOSITORY

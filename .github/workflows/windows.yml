@@ -15,7 +15,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt pyinstaller
       - run: python -m unittest -v
-      - run: python -m compileall main.py core.py advanced.py adb_runtime.py appearance.py
+      - run: python -m compileall main.py core.py advanced.py adb_runtime.py appearance.py updater.py
       - run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name DroidBridge main.py
       - name: Launch compiled GUI smoke test
         shell: pwsh
@@ -30,6 +30,8 @@ jobs:
           Copy-Item dist/DroidBridge.exe,README.md,TEST_PLAN.md,Setup-ADB.ps1 release/DroidBridge/
           Compress-Archive -Path release/DroidBridge -DestinationPath release/DroidBridge-Windows.zip
           (Get-FileHash release/DroidBridge-Windows.zip -Algorithm SHA256).Hash.ToLower() + '  DroidBridge-Windows.zip' | Set-Content release/SHA256.txt
+          Copy-Item dist/DroidBridge.exe release/DroidBridge.exe
+          (Get-FileHash release/DroidBridge.exe -Algorithm SHA256).Hash.ToLower() + '  DroidBridge.exe' | Set-Content release/DroidBridge.exe.sha256
       - uses: actions/upload-artifact@v7
         with:
           name: DroidBridge-Windows
@@ -47,13 +49,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = 'v0.3.0'
+          $tag = 'v0.4.0'
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.3.0' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'DroidBridge 0.4.0' --notes 'Windows build with portable ADB setup. Run Setup-ADB.ps1 for local offline ADB installation.'
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
-          gh release upload $tag release/DroidBridge-Windows.zip release/SHA256.txt --clobber --repo $env:GITHUB_REPOSITORY
+          gh release upload $tag release/DroidBridge-Windows.zip release/SHA256.txt release/DroidBridge.exe release/DroidBridge.exe.sha256 --clobber --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
     permissions:
       contents: write

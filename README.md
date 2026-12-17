@@ -1,4 +1,4 @@
-# DroidBridge 0.3.0
+# DroidBridge 0.4.0
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Run
@@ -29,3 +29,6 @@ Use the GitHub Releases ZIP, extract all files, then run DroidBridge.exe. On a P
 
 ## Interface
 Compact navigation rail, split application browser and contextual package details, collapsible diagnostics, light/dark/system themes. Package list displays Android identifiers; real application labels and icons are not implemented yet.
+
+## Updates
+Install 0.4.0 once from Releases (ZIP or standalone EXE). Future stable releases publish DroidBridge.exe and its SHA-256 file. The Updates page checks GitHub and offers an explicit install. A fixed PowerShell helper waits for exit, verifies the checksum again, smoke-tests the new EXE, replaces it and restarts. The old EXE is retained as .previous. If necessary close the application and restore that file manually. No delta updates yet; the EXE is still roughly the size of the ZIP. Checksums detect corruption, not compromise of the release publisher; binaries are unsigned. The folder must be writable. Physical replacement testing remains pending.

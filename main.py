@@ -3,9 +3,9 @@ from PySide6.QtCore import Qt,QThread,Signal,QSettings
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,QListWidget,QListWidgetItem,QPlainTextEdit,QFileDialog,QMessageBox,QTabWidget,QLineEdit,QCheckBox,QInputDialog,QProgressBar,QFrame,QSplitter,QToolButton,QStyle,QSizePolicy)
 import core, advanced, adb_runtime
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtCore import QUrl,QSize
+from PySide6.QtCore import QUrl,QSize,QTimer
 from PySide6.QtGui import QPalette
-import appearance
+import appearance, updater
 
 DATA=pathlib.Path(os.getenv('LOCALAPPDATA',str(pathlib.Path.home()/'.local/share')))/'DroidBridge'
 HISTORY=DATA/'history.jsonl'
@@ -27,7 +27,7 @@ class Window(QWidget):
         body=QWidget(); shell.addWidget(body,1); self.root=QVBoxLayout(body); self.root.setContentsMargins(20,16,20,12); self.root.setSpacing(10)
         header=QHBoxLayout(); title=QLabel('DroidBridge'); title.setStyleSheet('font-size:24px;font-weight:700'); header.addWidget(title); header.addStretch()
         self.theme=QComboBox(); self.theme.addItems(['System','Light','Dark']); header.addWidget(self.theme); self.root.addLayout(header)
-        self.root.addWidget(QLabel('Android package manager  ·  0.3.0'))
+        self.root.addWidget(QLabel('Android package manager  ·  0.4.0'))
         row=QHBoxLayout(); self.device=QComboBox(); row.addWidget(self.device,1); self.button(row,'Refresh devices',self.scan); self.root.addLayout(row)
         self.details=QLabel('Connect an authorized device.'); self.details.setWordWrap(True); self.root.addWidget(self.details)
         self.tabs=QTabWidget(); self.tabs.tabBar().hide(); self.root.addWidget(self.tabs,1); self.nav=[]
@@ -50,14 +50,45 @@ class Window(QWidget):
         p.addWidget(QLabel('Use existing ADB or import the official Windows Platform Tools ZIP. No PATH changes or administrator access required.'))
         self.button(p,'Open official download and license',lambda:QDesktopServices.openUrl(QUrl('https://developer.android.com/tools/releases/platform-tools')))
         self.button(p,'Import downloaded Platform Tools ZIP',self.import_adb); self.button(p,'Check ADB version',self.check_adb); p.addStretch()
+        p=self.page('Updates'); p.addWidget(QLabel('Software updates'))
+        self.update_status=QLabel('Installed version: '+updater.VERSION); self.update_status.setWordWrap(True); p.addWidget(self.update_status)
+        self.update_info=None; self.update_button=self.button(p,'Check for updates',self.check_updates)
+        self.install_update_button=self.button(p,'Download and install update',self.install_update); self.install_update_button.setEnabled(False)
+        self.auto_updates=QCheckBox('Automatically check at startup'); self.auto_updates.setChecked(self.settings.value('auto_updates',False,type=bool)); self.auto_updates.toggled.connect(lambda v:self.settings.setValue('auto_updates',v)); p.addWidget(self.auto_updates)
+        p.addWidget(QLabel('Only the executable is replaced. ADB files, backups and preferences are preserved.')); p.addStretch()
         self.progress=QProgressBar(); self.progress.setRange(0,0); self.progress.hide(); self.root.addWidget(self.progress)
         self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(145); self.log.setPlaceholderText('Diagnostics'); self.log.hide(); diag=QPushButton('Diagnostics  ▾'); diag.setCheckable(True); diag.toggled.connect(self.log.setVisible); self.root.addWidget(diag,0,Qt.AlignmentFlag.AlignLeft); self.root.addWidget(self.log)
         self.status=QLabel('Ready'); self.root.addWidget(self.status)
         self.device.currentIndexChanged.connect(self.device_changed); self.search.textChanged.connect(self.filter_apps); self.theme.currentTextChanged.connect(self.apply_theme)
-        self.rail_layout.addStretch(); self.tabs.currentChanged.connect(self.sync_nav); self.sync_nav(0); self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.adb_status_refresh(); self.scan() if adb_runtime.locate()[0] else self.tabs.setCurrentIndex(self.tabs.count()-1)
+        self.rail_layout.addStretch(); self.tabs.currentChanged.connect(self.sync_nav); self.sync_nav(0); self.theme.setCurrentText(self.settings.value('theme','System')); self.apply_theme(self.theme.currentText()); self.load_history(); self.adb_status_refresh(); self.scan() if adb_runtime.locate()[0] else self.tabs.setCurrentIndex(4)
+        if self.auto_updates.isChecked() and '--smoke-test' not in sys.argv: QTimer.singleShot(1500,self.startup_update_check)
+    def startup_update_check(self):
+        if self.worker:
+            QTimer.singleShot(1500,self.startup_update_check); return
+        self.check_updates()
+    def check_updates(self):
+        self.update_info=None; self.install_update_button.setEnabled(False)
+        self.task(updater.check,self.show_update,'Checking GitHub Releases')
+    def show_update(self,info):
+        self.update_info=info
+        self.update_status.setText('Installed version: '+updater.VERSION+ (' | Available: '+info['tag']+f" ({info['size']/1048576:.1f} MiB)" if info else ' | Up to date'))
+        self.install_update_button.setEnabled(info is not None and getattr(sys,'frozen',False))
+        if info and self.tabs.currentIndex()!=5: self.nav[5].setToolTip('Updates — new version available')
+    def install_update(self):
+        if not self.update_info or not getattr(sys,'frozen',False): return
+        if QMessageBox.question(self,'Install update','Download the verified executable and restart DroidBridge?')!=QMessageBox.StandardButton.Yes:return
+        info=self.update_info.copy()
+        def downloaded(result):
+            staged,expected=result
+            try: updater.schedule(staged,expected)
+            except Exception as e:
+                staged.unlink(missing_ok=True); self.failure(str(e)); return
+            self.restart_after_update=True
+        self.restart_after_update=False
+        self.task(lambda:updater.download(info,pathlib.Path(sys.executable).parent),downloaded,'Downloading and verifying update')
     def page(self,name):
         w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(14,14,14,14); idx=self.tabs.addTab(w,name)
-        icons=[QStyle.StandardPixmap.SP_DialogOpenButton,QStyle.StandardPixmap.SP_FileDialogListView,QStyle.StandardPixmap.SP_DriveNetIcon,QStyle.StandardPixmap.SP_FileDialogDetailedView,QStyle.StandardPixmap.SP_ComputerIcon]
+        icons=[QStyle.StandardPixmap.SP_DialogOpenButton,QStyle.StandardPixmap.SP_FileDialogListView,QStyle.StandardPixmap.SP_DriveNetIcon,QStyle.StandardPixmap.SP_FileDialogDetailedView,QStyle.StandardPixmap.SP_ComputerIcon,QStyle.StandardPixmap.SP_BrowserReload]
         b=QToolButton(); b.setIcon(self.style().standardIcon(icons[idx])); b.setIconSize(QSize(23,23)); b.setFixedSize(46,46); b.setToolTip(name); b.setAccessibleName(name); b.setCheckable(True); b.clicked.connect(lambda checked=False,i=idx:self.tabs.setCurrentIndex(i)); self.nav.append(b); self.rail_layout.addWidget(b); return l
     def sync_nav(self,index):
         for i,b in enumerate(self.nav): b.setChecked(i==index)
@@ -97,6 +128,7 @@ class Window(QWidget):
         self.tabs.setEnabled(True); self.rail.setEnabled(True); self.device.setEnabled(True); self.progress.hide()
         if not self.status.text().startswith('Failed'): self.status.setText('Ready')
         self.worker.deleteLater(); self.worker=None
+        if getattr(self,'restart_after_update',False): self.close()
     def serial(self): return self.device.currentData()
     def require(self):
         s=self.serial()

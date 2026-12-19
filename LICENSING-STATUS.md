@@ -1,6 +1,6 @@
 # Licensing status
 
-<badge>Source licence selected</badge>
+**Original-source licence: MIT.**
 
 ## Original DroidBridge code
 

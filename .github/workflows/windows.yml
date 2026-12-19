@@ -96,10 +96,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release/DroidBridge | Out-Null
-          Copy-Item dist/DroidBridge.exe,README.md,TEST_PLAN.md,Setup-ADB.ps1,Create-Shortcut.ps1 release/DroidBridge/
+          Copy-Item dist/DroidBridge.exe,README.md,TEST_PLAN.md,Setup-ADB.ps1,Create-Shortcut.ps1,LICENSE,LGPL-3,THIRD-PARTY-NOTICES.md,LICENSING-STATUS.md release/DroidBridge/
           Compress-Archive -Path release/DroidBridge -DestinationPath release/DroidBridge-Windows.zip
           (Get-FileHash release/DroidBridge-Windows.zip -Algorithm SHA256).Hash.ToLower() + '  DroidBridge-Windows.zip' | Set-Content release/SHA256.txt
-          Copy-Item README.md,TEST_PLAN.md,Setup-ADB.ps1,Create-Shortcut.ps1 folder-dist/DroidBridge/
+          Copy-Item README.md,TEST_PLAN.md,Setup-ADB.ps1,Create-Shortcut.ps1,LICENSE,LGPL-3,THIRD-PARTY-NOTICES.md,LICENSING-STATUS.md folder-dist/DroidBridge/
           Compress-Archive -Path folder-dist/DroidBridge -DestinationPath release/DroidBridge-Folder.zip
           (Get-FileHash release/DroidBridge-Folder.zip -Algorithm SHA256).Hash.ToLower() + '  DroidBridge-Folder.zip' | Set-Content release/DroidBridge-Folder.zip.sha256
           Copy-Item dist/DroidBridge.exe release/DroidBridge.exe

@@ -1,14 +1,21 @@
-# Project licensing status
+# Licensing status
 
-**Status: unresolved — maintainer action required before describing this repository as open source.**
+<badge>Source licence selected</badge>
 
-The current default branch does not contain a root `LICENSE` file, and GitHub's repository metadata does not identify a project licence. The README describes external Qt/PySide6 and Android platform-tools components, but those third-party terms do not automatically license DroidBridge's own source code.
+## Original DroidBridge code
 
-The repository owner must select and publish an appropriate licence after reviewing all original and third-party code. Do not infer a licence from dependencies, release assets, or the licences of tools used to build the application.
+Original DroidBridge source code and project documentation in this repository are licensed under the MIT License. See [LICENSE](LICENSE). This licence does not cover third-party dependencies, ADB/platform-tools, Android packages, or user-provided content.
 
-Until a clear project licence is published:
-- Do not advertise the project as OSI-licensed or invite contributions under an assumed licence.
-- Keep third-party notices and redistribution restrictions with their respective components.
-- Review bundled binaries and assets separately before redistribution.
+## PySide6 / Qt runtime
 
-This file records repository state; it is not legal advice.
+DroidBridge uses PySide6. Qt for Python is offered under LGPLv3, GPLv3, or a commercial licence. The project selects the LGPLv3 option for the PySide6 components it uses, subject to meeting the LGPL requirements. The complete LGPLv3 text is included in [LGPL-3](LGPL-3), and the component inventory is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+The project must retain the LGPL notice and licence in every binary distribution, provide applicable corresponding source for the Qt/PySide6 libraries and modifications, and preserve users' rights to replace/relink those libraries. The persistent-runtime package must keep the relevant Qt DLLs replaceable. The one-file EXE must not be distributed as LGPL-compliant until its actual packaging and user relinking rights have been verified.
+
+## ADB / platform-tools
+
+The public release does not bundle Google's platform-tools. Users acquire the official archive themselves and must retain its notices. See the third-party notices.
+
+## Release gate
+
+The original-source licence is now explicit. Binary redistribution still requires a release-by-release check of the actual PySide6 packaging and notices. Do not describe that binary check as passed until tested. This file is a project record, not legal advice.

@@ -16,6 +16,10 @@ py -m venv .venv
 ```
 Or download the Windows build artifact from Actions after a successful run. ADB is discovered automatically from a sibling platform-tools directory, an embedded directory, the app-managed folder, PATH or Android SDK. If missing, the ADB Setup tab opens Google's official download and license page and imports a user-selected Windows ZIP into %LOCALAPPDATA%/DroidBridge/platform-tools. No manual PATH changes. ADB then works offline. The public EXE does not redistribute Google's SDK binaries; the ZIP must be acquired by the user. For offline portable use, place your own extracted platform-tools folder next to the EXE, preserving all notices. USB drivers may still be required.
 
+## Licensing
+
+Original DroidBridge source is licensed under MIT; third-party components retain their own licences. The PySide6/Qt runtime is used under the LGPLv3 option, with notices and licence text in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [LGPL-3](LGPL-3). The standalone one-file executable's LGPL relinking requirements must be verified before treating that binary as a compliant redistribution. ADB/platform-tools are downloaded by the user and are not bundled.
+
 ## Features
 - USB and Android 11+ wireless debugging pairing/connection; explicit target selection.
 - APK/XAPK/APKS extraction, CRC checks, manual selection and conservative filename-based ABI/DPI/language suggestions.
@@ -65,3 +69,12 @@ The release pipeline tests the actual published 0.5.6 executable replacing itsel
 
 ## Windows identity and icon (0.5.8)
 The simplified monochrome loader is now the application and executable icon. Windows version resources identify the product as DroidBridge. The actual executable must retain its .exe extension; the optional Create-Shortcut.ps1 script creates a desktop shortcut named DroidBridge which continues pointing to the same file after in-place updates. Windows SmartScreen/Open File security prompts may appear for unsigned executables; metadata and shortcuts do not eliminate them. Trusted Authenticode signing is a separate release requirement. No security settings are disabled. Automatic restart is retained.
+
+
+## Maintainer documentation
+
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Licence (MIT)](LICENSE)
+- [Third-party notices](THIRD-PARTY-NOTICES.md)
+- [Licensing status](LICENSING-STATUS.md)

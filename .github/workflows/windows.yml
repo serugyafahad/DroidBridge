@@ -116,7 +116,7 @@ jobs:
           path: build/DroidBridge/warn-DroidBridge.txt
           if-no-files-found: ignore
       - name: Publish downloadable GitHub release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && vars.DROIDBRIDGE_LGPL_COMPLIANCE_VERIFIED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh

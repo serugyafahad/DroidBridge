@@ -65,3 +65,10 @@ The release pipeline tests the actual published 0.5.6 executable replacing itsel
 
 ## Windows identity and icon (0.5.8)
 The simplified monochrome loader is now the application and executable icon. Windows version resources identify the product as DroidBridge. The actual executable must retain its .exe extension; the optional Create-Shortcut.ps1 script creates a desktop shortcut named DroidBridge which continues pointing to the same file after in-place updates. Windows SmartScreen/Open File security prompts may appear for unsigned executables; metadata and shortcuts do not eliminate them. Trusted Authenticode signing is a separate release requirement. No security settings are disabled. Automatic restart is retained.
+
+
+## Maintainer documentation
+
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Licensing status and third-party notices](LICENSING-STATUS.md)

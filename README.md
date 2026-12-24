@@ -1,4 +1,6 @@
 # DroidBridge 0.5.8
+
+![DroidBridge application icon](assets/DroidBridge.webp)
 Native Windows Android package manager using PySide6 and ADB.
 
 ## Download for Windows

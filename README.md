@@ -73,3 +73,7 @@ The simplified monochrome loader is now the application and executable icon. Win
 - [Contributing](CONTRIBUTING.md) — development, device-safety and test requirements.
 - [Security](SECURITY.md) — private reporting and device-data handling.
 - [Physical acceptance tests](TEST_PLAN.md) — Windows and Android verification scenarios.
+
+## Licensing
+
+There is currently no `LICENSE` file at the repository root. Do not assume that the application source is licensed for redistribution, modification or commercial reuse. ADB/platform-tools are separately licensed Google components and are not included in the public executable; users must obtain them under Google's terms. Add an explicit project licence before external source distribution.
